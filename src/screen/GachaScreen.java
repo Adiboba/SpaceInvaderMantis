@@ -47,8 +47,11 @@ public class GachaScreen extends Screen {
     private static final int PULL_Y = 498;
     private static final int PULL_H = 66;
     private static final int[] PULL_COUNTS = { 1, 10 };
-    /** Number of cells in each banner row: tabs, featured pieces, rates button, pull buttons. */
-    private static final int[] ROW_LENGTH = { 2, 3, 1, 2 };
+    /** Number of cells in each banner row: tabs, featured pieces, rates and auto-sell, pull buttons. */
+    private static final int[] ROW_LENGTH = { 2, 3, 3, 2 };
+    /** Rarities with an auto-sell toggle, in the order of their buttons (SCRUM-87). */
+    private static final Rarity[] AUTO_SELL = { Rarity.COMMON, Rarity.RARE };
+    private static final int CHIP_W = 92;
     private static final int ROW_TABS = 0;
     private static final int ROW_PIECES = 1;
     private static final int ROW_RATES = 2;
@@ -79,6 +82,7 @@ public class GachaScreen extends Screen {
     private Rarity best = Rarity.COMMON;
     private long cutStart;
     private String message = "";
+    private Color messageColor = WARNING;
     private long messageUntil;
     private boolean[] keysWereDown;
     private boolean mouseWasDown;
@@ -175,6 +179,11 @@ public class GachaScreen extends Screen {
                     select(ROW_RATES, 0);
                     activate();
                 }
+                for (int i = 0; i < AUTO_SELL.length; i++)
+                    if (autoSellArea(i).contains(x, y)) {
+                        select(ROW_RATES, i + 1);
+                        activate();
+                    }
                 for (int i = 0; i < PULL_COUNTS.length; i++)
                     if (pullArea(i).contains(x, y)) {
                         select(ROW_PULLS, i);
@@ -232,9 +241,16 @@ public class GachaScreen extends Screen {
     }
 
     private void activate() {
-        if (this.row == ROW_RATES) {
+        if (this.row == ROW_RATES && this.col == 0) {
             this.ratesScroll = 0;
             this.view = View.RATES;
+        } else if (this.row == ROW_RATES) {
+            Rarity rarity = AUTO_SELL[this.col - 1];
+            boolean on = !this.gear.isAutoSell(rarity);
+            this.gear.setAutoSell(rarity, on);
+            showMessage(on ? "Spare " + GearArt.rarityName(rarity) + " copies now sell for "
+                + this.gear.getSellPrice(rarity) : "Auto-sell " + GearArt.rarityName(rarity) + " off",
+                on ? Color.GREEN : Color.GRAY);
         } else if (this.row == ROW_PULLS) {
             pull(PULL_COUNTS[this.col]);
         }
@@ -244,7 +260,7 @@ public class GachaScreen extends Screen {
         PullResult result = this.gear.pull(this.banner, count);
         if (!result.succeeded()) {
             showMessage(result.failure == PullFailure.NOT_ENOUGH_DIAMONDS
-                ? "You need " + this.gear.getPullCost(count) + " diamonds" : "That pull isn't possible");
+                ? "You need " + this.gear.getPullCost(count) + " diamonds" : "That pull isn't possible", WARNING);
             return;
         }
         this.results = result.items;
@@ -263,8 +279,9 @@ public class GachaScreen extends Screen {
         this.isRunning = false;
     }
 
-    private void showMessage(final String text) {
+    private void showMessage(final String text, final Color color) {
         this.message = text;
+        this.messageColor = color;
         this.messageUntil = System.currentTimeMillis() + MESSAGE_MS;
     }
 
@@ -286,6 +303,11 @@ public class GachaScreen extends Screen {
 
     private Rectangle ratesArea() {
         return new Rectangle(MARGIN, RATES_Y, RATES_W, RATES_H);
+    }
+
+    private Rectangle autoSellArea(final int i) {
+        int right = this.width - MARGIN - (AUTO_SELL.length - i) * CHIP_W - (AUTO_SELL.length - 1 - i) * 8;
+        return new Rectangle(right, RATES_Y, CHIP_W, RATES_H);
     }
 
     private Rectangle pullArea(final int i) {
@@ -331,7 +353,7 @@ public class GachaScreen extends Screen {
                 break;
         }
         if (System.currentTimeMillis() < this.messageUntil)
-            this.drawManager.drawCenteredSmallString(this, this.message, this.height - 96, WARNING);
+            this.drawManager.drawCenteredSmallString(this, this.message, this.height - 96, this.messageColor);
         this.drawManager.completeDrawing(this);
     }
 
@@ -390,8 +412,22 @@ public class GachaScreen extends Screen {
             Color.GRAY);
 
         Rectangle r = ratesArea();
-        this.drawManager.drawBox(r.x, r.y, r.width, r.height, this.row == ROW_RATES ? Color.WHITE : GearArt.BORDER);
+        this.drawManager.drawBox(r.x, r.y, r.width, r.height,
+            this.row == ROW_RATES && this.col == 0 ? Color.WHITE : GearArt.BORDER);
         drawCentered("% RATES", r.x + r.width / 2, r.y + 20, Color.WHITE);
+        Rectangle first = autoSellArea(0);
+        String autoLabel = "AUTO-SELL";
+        this.drawManager.drawSizedString(autoLabel, first.x - 10 - this.drawManager.getSizedStringWidth(autoLabel, 8f),
+            first.y + 19, Color.GRAY, 8f);
+        for (int i = 0; i < AUTO_SELL.length; i++) {
+            Rectangle a = autoSellArea(i);
+            boolean on = this.gear.isAutoSell(AUTO_SELL[i]);
+            if (on)
+                this.drawManager.fillBox(a.x, a.y, a.width, a.height, new Color(0, 255, 0, 40));
+            this.drawManager.drawBox(a.x, a.y, a.width, a.height,
+                this.row == ROW_RATES && this.col == i + 1 ? Color.WHITE : on ? Color.GREEN : GearArt.BORDER);
+            drawCentered(AUTO_SELL[i].name(), a.x + a.width / 2, a.y + 20, on ? Color.GREEN : Color.GRAY);
+        }
 
         int left = this.gear.getPityLimit() - this.gear.getPity(this.banner);
         drawCentered("Legendary guaranteed in " + left + (left == 1 ? " pull" : " pulls"), this.width / 2, PITY_Y,
@@ -527,9 +563,10 @@ public class GachaScreen extends Screen {
             Pulled p = this.results.get(i);
             Rectangle a = resultArea(i);
             GearArt.drawTile(this.drawManager, p.gear, a.x, a.y, a.width, true, i == this.resultIndex);
-            if (p.isNew)
-                this.drawManager.drawSizedString("NEW", a.x + a.width / 2 - this.drawManager.getSizedStringWidth("NEW", 8f) / 2,
-                    a.y + a.height + 16, Color.GREEN, 8f);
+            String tag = p.soldFor > 0 ? "SOLD" : p.isNew ? "NEW" : "";
+            if (!tag.isEmpty())
+                this.drawManager.drawSizedString(tag, a.x + a.width / 2 - this.drawManager.getSizedStringWidth(tag, 8f) / 2,
+                    a.y + a.height + 16, p.soldFor > 0 ? Color.GRAY : Color.GREEN, 8f);
         }
 
         Pulled shown = this.results.get(this.resultIndex);
@@ -539,7 +576,8 @@ public class GachaScreen extends Screen {
         this.drawManager.drawBox(MARGIN, top, boxW, 92, GearArt.BORDER);
         this.drawManager.drawRegularString(shown.gear.name, MARGIN + 12, top + 26, GearArt.rarity(shown.gear.rarity));
         this.drawManager.drawSmallString(GearArt.describe(shown.gear), MARGIN + 12, top + 50, Color.WHITE);
-        String status = shown.isNew ? "New! Your first copy." : "You now own " + this.gear.getOwnedCount(shown.gear) + ".";
+        String status = shown.soldFor > 0 ? "Auto-sold for " + shown.soldFor + " diamonds."
+            : shown.isNew ? "New! Your first copy." : "You now own " + this.gear.getOwnedCount(shown.gear) + ".";
         this.drawManager.drawSmallString(status, MARGIN + 12, top + 72, shown.isNew ? Color.GREEN : Color.GRAY);
         this.drawManager.drawKeyHints(this, "arrows look | space or esc back");
     }

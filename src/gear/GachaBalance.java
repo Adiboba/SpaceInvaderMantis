@@ -28,6 +28,7 @@ final class GachaBalance {
     private final int pityLimit;
     private final Map<Rarity, Double> rates = new EnumMap<>(Rarity.class);
     private final double featuredEpicShare;
+    private final Map<Rarity, Integer> sellPrices = new EnumMap<>(Rarity.class);
 
     private GachaBalance(Properties p) {
         this.singleCost = positive(p, "cost.single", 50);
@@ -47,6 +48,8 @@ final class GachaBalance {
             for (Rarity r : Rarity.values()) read.put(r, defaultRate(r));
         }
         for (Rarity r : Rarity.values()) rates.put(r, read.get(r) / 100.0);
+        for (Rarity r : Rarity.values())
+            sellPrices.put(r, positive(p, "sell." + r.name().toLowerCase(), defaultSellPrice(r)));
     }
 
     /** The defaults, without reading any file. */
@@ -96,6 +99,18 @@ final class GachaBalance {
 
     /** Share from 0 to 1 of Epic pulls that are the banner's own set pieces. */
     double featuredEpicShare() { return featuredEpicShare; }
+
+    /** Diamonds paid for selling one copy of this rarity (SCRUM-87). */
+    int sellPrice(Rarity rarity) { return sellPrices.get(rarity); }
+
+    private static int defaultSellPrice(Rarity r) {
+        switch (r) {
+            case LEGENDARY: return 10;
+            case EPIC: return 7;
+            case RARE: return 5;
+            default: return 3;
+        }
+    }
 
     private static double defaultRate(Rarity r) {
         switch (r) {

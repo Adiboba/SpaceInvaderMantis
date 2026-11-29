@@ -40,6 +40,9 @@ public final class GearAPI {
     /** Why gear could not be equipped. Nothing changes when equipping fails. */
     public enum EquipFailure { NOT_OWNED, ALL_COPIES_IN_USE }
 
+    /** Why a copy could not be sold. Nothing changes when selling fails. */
+    public enum SellFailure { NOT_OWNED, ALL_COPIES_IN_USE }
+
     /** One gear definition. Read-only; only GearCatalog creates these. */
     public static final class GearInfo {
         /** Stable key stored in save files. Never shown to players, never changed once released. */
@@ -70,10 +73,13 @@ public final class GearAPI {
         public final GearInfo gear;
         /** true when the player owned no copy of this gear before it was pulled. */
         public final boolean isNew;
+        /** Diamonds it was auto-sold for, or 0 when it was kept. */
+        public final int soldFor;
 
-        Pulled(GearInfo gear, boolean isNew) {
+        Pulled(GearInfo gear, boolean isNew, int soldFor) {
             this.gear = gear;
             this.isNew = isNew;
+            this.soldFor = soldFor;
         }
     }
 
