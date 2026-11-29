@@ -1,0 +1,139 @@
+package cardsystem.tests;
+
+import cardsystem.CardAPI;
+import cardsystem.CardCatalog;
+import cardsystem.CardSystem;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Random;
+
+public final class CardEffectTest {
+    private static final class AlwaysProcRandom extends Random {
+        private static final long serialVersionUID = 1L;
+        @Override public double nextDouble() { return 0.0; }
+    }
+
+    public static void main(String[] args) {
+        CardSystem system = new CardSystem(new AlwaysProcRandom());
+        system.initialize();
+        Map<String, Double> stats = new LinkedHashMap<String, Double>();
+        stats.put("movementSpeed", 2.0);
+        stats.put("firingRate", 1.5);
+        stats.put("bulletDamage", 4.0);
+        system.startRun(new CardAPI.ShipProfile("standard", "Standard", stats));
+        CardAPI api = system.api();
+
+        api.grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
+        api.grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
+        api.grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
+        CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.36,
+                "three equipped Rapid Fire stacks add 36 percent");
+        int rapidSlot = api.getLoadoutSlots().indexOf(CardCatalog.RAPID_FIRE_CIRCUIT);
+        CardTestSupport.check(api.unequip(rapidSlot), "Rapid Fire can be unequipped");
+        CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.0,
+                "unequipped Rapid Fire has no effect");
+        CardTestSupport.check(api.equip(CardCatalog.RAPID_FIRE_CIRCUIT, rapidSlot), "Rapid Fire can be re-equipped");
+
+        api.grantCard(CardCatalog.HEAVY_ROUNDS);
+        CardTestSupport.close(api.getActiveEffects().getProjectileSizeMultiplier(), 1.30,
+                "Heavy Rounds applies projectile size modifier");
+        api.grantCard(CardCatalog.VELOCITY_ROUNDS);
+        CardTestSupport.close(api.getActiveEffects().getProjectileSpeedMultiplier(), 1.07,
+                "Velocity Rounds applies projectile speed modifier");
+        api.grantCard(CardCatalog.SHIELD_CAPACITOR);
+        api.grantCard(CardCatalog.CRYO_AMPLIFIER);
+        api.grantCard(CardCatalog.SCORE_MATRIX);
+        CardTestSupport.close(api.getActiveEffects().getShieldDurationMultiplier(), 1.10,
+                "Shield Capacitor modifies shield duration");
+        CardTestSupport.close(api.getActiveEffects().getFreezeDurationMultiplier(), 1.10,
+                "Cryo Amplifier modifies freeze duration");
+        CardTestSupport.close(api.getActiveEffects().getScoreMultiplier(), 1.05,
+                "Score Matrix modifies score");
+
+        api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        CardTestSupport.close(api.getActiveEffects().getRicochetChance(), 0.20,
+                "two Ricochet stacks grant 20 percent chance");
+        CardTestSupport.check(api.getActiveEffects().getRicochetMaxBounces() == 2,
+                "two Ricochet stacks allow two bounces");
+        CardAPI.RicochetTracker tracker = api.createRicochetTracker();
+        CardTestSupport.check(tracker != null, "successful ricochet chance creates a projectile tracker");
+        CardTestSupport.check(tracker.rememberInitialHit("enemy-a"), "original collision target is remembered");
+        CardTestSupport.check(!tracker.recordBounce("enemy-a"), "a projectile cannot bounce back to its first target");
+        CardTestSupport.check(tracker.recordBounce("enemy-b"), "first unique bounce target is accepted");
+        CardTestSupport.check(tracker.recordBounce("enemy-c"), "second unique bounce target is accepted");
+        CardTestSupport.check(!tracker.recordBounce("enemy-c"), "ricochet stops at its bounce limit");
+
+        api.grantCard(CardCatalog.LASER_CONVERSION);
+        CardAPI.LaserCharge laser = api.createLaserCharge();
+        CardTestSupport.check(laser.isEnabled(), "equipped Laser Conversion enables charge controller");
+        CardTestSupport.check(laser.getChargeMillis() == 3000L, "base laser charge is three seconds");
+        laser.press(100L);
+        CardTestSupport.check(!laser.release(3099L), "laser cannot release before three seconds");
+        laser.press(4000L);
+        CardTestSupport.check(laser.release(7000L), "laser releases after a full charge");
+        CardTestSupport.check(!laser.release(8000L), "one charge controller fires only once");
+        api.unequip(api.getLoadoutSlots().indexOf(CardCatalog.LASER_CONVERSION));
+        CardAPI.LaserCharge disabledLaser = api.createLaserCharge();
+        CardTestSupport.check(!disabledLaser.isEnabled(), "laser controller is disabled when card is unequipped");
+
+        // Free earlier test slots so the remaining special-card effects can be equipped.
+        String[] freeForSpecials = { CardCatalog.HEAVY_ROUNDS, CardCatalog.VELOCITY_ROUNDS,
+                CardCatalog.SHIELD_CAPACITOR, CardCatalog.CRYO_AMPLIFIER,
+                CardCatalog.SCORE_MATRIX, CardCatalog.RICOCHET_ROUNDS };
+        for (String id : freeForSpecials) {
+            int slot = api.getLoadoutSlots().indexOf(id);
+            if (slot >= 0) api.unequip(slot);
+        }
+
+        api.grantCard(CardCatalog.LIFESTEAL);
+        CardTestSupport.check(api.getActiveEffects().getLifestealChance() == 0.05,
+                "Lifesteal starts at five percent per stack");
+        CardTestSupport.check(api.rollLifestealOnEnemyDefeated() == 1,
+                "successful Lifesteal proc restores one health unit");
+
+        api.grantCard(CardCatalog.TRIPLE_SPACE_SHOT);
+        api.grantCard(CardCatalog.TRIPLE_SPACE_SHOT);
+        CardTestSupport.check(api.getActiveEffects().getSpreadProjectiles() == 4,
+                "second Triple Space Shot stack adds one projectile");
+
+        api.grantCard(CardCatalog.NECROMANCY);
+        CardAPI.AllyEvent ally = api.rollNecromancyOnEnemyDefeated("weaver");
+        CardTestSupport.check(ally != null, "successful Necromancy proc returns ally event");
+        CardTestSupport.check(ally.getEnemyTypeId().equals("weaver"), "ally event preserves enemy archetype id");
+        CardTestSupport.check(ally.getDurationMillis() == 8000L, "temporary ally duration is eight seconds");
+
+        api.grantCard(CardCatalog.LUCK_BLESSINGS);
+        api.grantCard(CardCatalog.LUCK_BLESSINGS);
+        CardTestSupport.check(api.getLuckLevel() == 2, "only equipped Luck stacks count toward Luck level");
+
+        api.grantCard(CardCatalog.GRIFFIN_BLESSING);
+        CardTestSupport.check(api.getActiveEffects().hasGriffinBlessing(), "equipped Griffin Blessing is active");
+        Map<String, Double> effective = api.getEffectiveBaseStats();
+        CardTestSupport.close(effective.get("movementSpeed").doubleValue(), 4.0,
+                "Griffin adds two to movement base stat");
+        CardTestSupport.close(effective.get("firingRate").doubleValue(), 3.5,
+                "Griffin adds two to firing-rate base stat");
+        CardTestSupport.close(effective.get("bulletDamage").doubleValue(), 6.0,
+                "Griffin adds two to bullet-damage base stat");
+        api.unequip(api.getLoadoutSlots().indexOf(CardCatalog.GRIFFIN_BLESSING));
+        CardTestSupport.check(!api.getActiveEffects().hasGriffinBlessing(),
+                "unequipped Griffin Blessing is inactive");
+        CardTestSupport.close(api.getEffectiveBaseStats().get("movementSpeed").doubleValue(), 2.0,
+                "unequipping Griffin restores original base stat view");
+
+        // Doom needs a free slot and is deliberately activated only while equipped.
+        api.grantCard(CardCatalog.DOOM);
+        CardAPI.DoomResult backwards = api.activateDoom(12, Arrays.asList(5, 10));
+        CardTestSupport.check(!backwards.isActivated(), "Doom does not jump backward to a previous boss");
+        CardTestSupport.check(api.getCard(CardCatalog.DOOM).isEquipped(), "failed Doom activation does not consume card");
+        CardAPI.DoomResult forward = api.activateDoom(12, Arrays.asList(5, 10, 15, 20));
+        CardTestSupport.check(forward.isActivated(), "Doom activates when a future boss exists");
+        CardTestSupport.check(forward.getDestinationLevel() == 15, "Doom chooses the nearest upcoming boss");
+        CardTestSupport.check(api.getCard(CardCatalog.DOOM).getStacks() == 0,
+                "Doom is consumed after successful activation");
+        system.endRun();
+        CardTestSupport.print("CardEffectTest");
+    }
+}
