@@ -25,6 +25,9 @@ public interface Boss {
     /** False while the boss should not be drawn (e.g. flickering). */
     default boolean isVisible() { return true; }
 
+    /** True when the freeze item cannot slow this boss (SCRUM-93). */
+    default boolean isFreezeImmune() { return false; }
+
     /** Draws attack and movement warnings, such as incoming bullet rain. */
     default void drawWarnings(final DrawManager drawManager) { }
 }

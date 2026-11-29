@@ -397,10 +397,8 @@ public class GameScreen extends Screen {
 				Core.getSelectedShipType());
 
 		// Distinct mid-boss and final boss encounters.
-		if (this.level == 5 || this.level == 10) {
-			this.midBoss = this.level == 5
-					? new MidBoss(this.width / 2 - 16, 60, DrawManager.SpriteType.MidBoss1)
-					: new FinalBoss(this.width / 2 - 24, 60, DrawManager.SpriteType.FinalBoss1);
+		if (engine.BossIntro.forLevel(this.level) != null) {
+			this.midBoss = createBoss();
 		} else {
 			this.enemyShipFormation = new EnemyShipFormation(this.gameSettings);
 			this.enemyShipFormation.attach(this);
@@ -606,7 +604,8 @@ public class GameScreen extends Screen {
 
 			this.ship.update();
 			if (this.midBoss != null) {
-				if (this.bossStatus.canAct(this.items.enemiesFrozen())) {
+				if (this.bossStatus.canAct(this.items.enemiesFrozen()
+						&& !this.midBoss.isFreezeImmune())) {
 					this.midBoss.update();
 					this.midBoss.moveBoss(this.width, this.height, this.gameSettings);
 				}
@@ -1000,6 +999,30 @@ public class GameScreen extends Screen {
 	}
 
 	/**
+	 * Builds the boss of a boss level (SCRUM-93): stage 5 mid boss, stage 10
+	 * final boss, stage 15 Hive Warden and stage 20 reviving final boss.
+	 *
+	 * @return The boss for the current level.
+	 */
+	private Boss createBoss() {
+		switch (this.level) {
+		case 5:
+			return new MidBoss(this.width / 2 - 16, 60,
+					DrawManager.SpriteType.MidBoss1);
+		case 15:
+			return new MidBoss(this.width / 2 - 16, 60,
+					DrawManager.SpriteType.MidBoss1, MidBoss.HIVE_HP, true);
+		case 20:
+			return new FinalBoss(this.width / 2 - 24, 60,
+					DrawManager.SpriteType.FinalBoss1,
+					FinalBoss.REVIVE_BOSS_HP, true);
+		default:
+			return new FinalBoss(this.width / 2 - 24, 60,
+					DrawManager.SpriteType.FinalBoss1);
+		}
+	}
+
+	/**
 	 * Restarts the current level: score, lives, bullets shot, ships
 	 * destroyed and pending diamonds go back to what they were when the
 	 * level began, and every on-screen element is rebuilt from scratch.
@@ -1256,7 +1279,7 @@ public class GameScreen extends Screen {
 					}
 				}
 			} else {
-				if (this.level == 5 || this.level == 10) {
+				if (this.midBoss != null) {
 					if (this.midBoss != null
 							&& !this.midBoss.isDestroyed()
 							&& checkCollision(bullet, (Entity) this.midBoss)) {

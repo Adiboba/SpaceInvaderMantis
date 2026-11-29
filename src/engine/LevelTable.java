@@ -8,7 +8,7 @@ import java.util.List;
  * Difficulty of every level of the campaign, in play order (SCRUM-92).
  * Replaces the SETTINGS_LEVEL_n constants that used to live in Core: adding
  * a level is one more row here. Boss levels (5, 10, 15, 20) still need a
- * row; on 5 and 10 their formation is not used.
+ * row: the boss uses its speed and shooting frequency, not its formation.
  */
 public final class LevelTable {
 
@@ -37,8 +37,8 @@ public final class LevelTable {
 					.withSpecialEnemies(3, 2).withVerticalMovement(),
 			new GameSettings(7, 5, 8, 800, true, 7)
 					.withSpecialEnemies(3, 3).withVerticalMovement(),
-			new GameSettings(7, 5, 5, 700, false, 8)
-					.withSpecialEnemies(3, 3).withVerticalMovement(),
+			new GameSettings(5, 4, 6, 600)
+					.withVerticalMovement(), // 15: Hive Warden
 			// Sector 4 (levels 16-20): everything at once.
 			new GameSettings(7, 5, 4, 600, true, 8)
 					.withSpecialEnemies(3, 3).withVerticalMovement(),
@@ -48,8 +48,8 @@ public final class LevelTable {
 					.withSpecialEnemies(4, 3).withVerticalMovement(),
 			new GameSettings(7, 5, 1, 300, true, 11)
 					.withSpecialEnemies(4, 3).withVerticalMovement(),
-			new GameSettings(7, 5, 1, 250, true, 12)
-					.withSpecialEnemies(4, 3).withVerticalMovement() };
+			new GameSettings(5, 4, 9, 400)
+					.withVerticalMovement() }; // 20: Eclipse Prime
 
 	/** Not instantiated: the table is static data. */
 	private LevelTable() {
