@@ -31,6 +31,7 @@ import engine.GameEvents;
 import engine.GlitchEffect;
 import engine.PurchaseManager;
 import engine.MeteorManager;
+import engine.BlockField;
 import engine.ScreenShake;
 import engine.PointsEffect;
 import engine.PlayerSounds;
@@ -264,6 +265,8 @@ public class GameScreen extends Screen {
 	private boolean cometTrailOn;
 	/** Bonus meteor and its diamonds. AUTHORED BY: VFX TEAM (Effection) */
 	private MeteorManager meteors;
+	/** Debris Field blocks between the player and the enemies (SCRUM-91). */
+	private BlockField debris;
 	/** Points shown when enemies are destroyed. AUTHORED BY: VFX TEAM (Effection) */
 	private PointsEffect pointsEffect;
 	/** Ghost Trail ship effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -428,6 +431,7 @@ public class GameScreen extends Screen {
 		this.glitch = new GlitchEffect();
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
+		this.debris = new BlockField(this.level, this.width, this.height);
 		this.pointsEffect = new PointsEffect(SEPARATION_LINE_HEIGHT);
 		this.scoreBoostPopups = new ArrayList<long[]>(); // Item System (Team CS)
 		// Warp In effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -603,6 +607,7 @@ public class GameScreen extends Screen {
 					this.enemyShipFormation.update();
 				this.enemyShipFormation.shoot(this.bullets);
 				this.meteors.trySpawn(this.enemyShipFormation, this.ship); // VFX meteor needs a normal formation.
+				this.debris.crush(this.enemyShipFormation);
 			}
 			updateLowHealthEffect();
 			this.ship.setBlinking(this.lowHealthActive);
@@ -1071,6 +1076,7 @@ public class GameScreen extends Screen {
 				drawManager.drawCoin(coin, coin.getPositionX(),
 						coin.getPositionY());
 			this.meteors.draw(drawManager); // VFX TEAM (Effection): draws the meteor and its diamonds
+			this.debris.draw(drawManager); // Debris Field (SCRUM-91)
 			drawManager.drawItemDrops(this.items); // Item System (Team CS)
 			// HUD must stay still: remove shake offset.
 			drawManager.setWorldOffset(0, 0);
@@ -1208,6 +1214,10 @@ public class GameScreen extends Screen {
 	private void manageCollisions() {
 		Set<Bullet> recyclable = new HashSet<Bullet>();
 		for (Bullet bullet : this.bullets) {
+			if (this.debris.absorb(bullet)) { // Debris Field (SCRUM-91)
+				recyclable.add(bullet);
+				continue;
+			}
 			if (bullet.getSpeed() > 0) {
 				if (checkCollision(bullet, this.ship) && !this.levelFinished) {
 					recyclable.add(bullet);
@@ -1299,6 +1309,7 @@ public class GameScreen extends Screen {
 		}
 		this.bullets.removeAll(recyclable);
 		BulletPool.recycle(recyclable);
+		this.debris.releaseShrapnel(this.bullets); // Debris Field (SCRUM-91)
 	}
 
 	/**
