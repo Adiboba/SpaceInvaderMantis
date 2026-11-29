@@ -47,6 +47,7 @@ import entity.EnemyShipFormation;
 import entity.Entity;
 import entity.Particle;
 import entity.Ship;
+import entity.StatusEffect;
 import item.ItemSystem;
 import item.ItemAPI.EventType;
 import item.ItemAPI.ItemEvent;
@@ -326,6 +327,8 @@ public class GameScreen extends Screen {
 
 	/** Boss encounter; normal stages use enemyShipFormation instead. */
 	private Boss midBoss;
+	/** Freeze slows the boss instead of stopping it (SCRUM-60). */
+	private final StatusEffect bossStatus = new StatusEffect();
 
 	/**
 	 * Constructor, establishes the properties of the screen.
@@ -587,7 +590,7 @@ public class GameScreen extends Screen {
 
 			this.ship.update();
 			if (this.midBoss != null) {
-				if (!this.items.enemiesFrozen()) {
+				if (this.bossStatus.canAct(this.items.enemiesFrozen())) {
 					this.midBoss.update();
 					this.midBoss.moveBoss(this.width, this.height, this.gameSettings);
 				}
