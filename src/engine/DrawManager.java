@@ -1992,6 +1992,43 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Draws the boss intro card in the countdown band (SCRUM-94): a warning,
+	 * the boss's name and title, a full health bar, and its HP and phases.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param intro
+	 *            Card of the level's boss.
+	 * @param maxHp
+	 *            Health the boss starts the fight with.
+	 */
+	public void drawBossIntro(final Screen screen, final BossIntro intro,
+			final int maxHp) {
+		int centerY = screen.getHeight() / 2;
+		int bandHeight = screen.getHeight() / 6;
+		backBufferGraphics.setColor(Color.BLACK);
+		backBufferGraphics.fillRect(0, centerY - bandHeight / 2,
+				screen.getWidth(), bandHeight);
+
+		drawCenteredSmallString(screen, "! WARNING: BOSS APPROACHING !",
+				centerY - 38, Color.RED);
+		backBufferGraphics.setColor(Color.RED);
+		drawCenteredBigString(screen, intro.getName(), centerY - 10);
+		backBufferGraphics.setColor(Color.WHITE);
+		drawCenteredRegularString(screen, intro.getTitle(), centerY + 12);
+
+		int barWidth = screen.getWidth() / 2;
+		int barX = (screen.getWidth() - barWidth) / 2;
+		int barY = centerY + 22;
+		backBufferGraphics.setColor(Color.RED);
+		backBufferGraphics.fillRect(barX, barY, barWidth, 8);
+		backBufferGraphics.setColor(Color.WHITE);
+		backBufferGraphics.drawRect(barX, barY, barWidth, 8);
+		drawCenteredSmallString(screen, "HP " + maxHp + "   PHASES "
+				+ intro.getPhases(), centerY + 48, Color.LIGHT_GRAY);
+	}
+
+	/**
 	 * Draws a centered row of text in the menu style, as enabled. See the
 	 * five-argument version.
 	 *
