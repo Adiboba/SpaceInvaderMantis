@@ -5,6 +5,7 @@ import static gear.GearAPI.Rarity.EPIC;
 import static gear.GearAPI.Rarity.LEGENDARY;
 import static gear.GearAPI.Rarity.RARE;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -24,8 +25,8 @@ import gear.GearAPI.Rarity;
  * The one entry point to the gear and gacha system. Screens and tests talk only to this class and GearAPI.
  * Owned gear is permanent (kept across runs), so there is one shared instance, like DiamondManager.
  *
- * Built so far: the gear catalog (SCRUM-80) and pulls, rates and pity (SCRUM-85).
- * Each method marked TODO says which ticket builds it and what it must do.
+ * Built so far: the gear catalog (SCRUM-80), pulls, rates and pity (SCRUM-85),
+ * and saving owned gear and pity (SCRUM-82).
  * Later stories add equipping per ship (SCRUM-83), sets (SCRUM-84) and selling (SCRUM-87).
  * Gear has no stats or abilities yet: those wait until the team agrees them.
  */
@@ -39,6 +40,8 @@ public final class GearSystem {
     private final IntPredicate spendDiamonds;
     private final Random random;
     private final GearInventory inventory = new GearInventory();
+    /** Where gear is saved. null means never save (tests that don't need a file). */
+    private File saveFile;
 
     private GearSystem(GachaBalance balance, IntPredicate spendDiamonds, Random random) {
         this.balance = balance;
@@ -46,10 +49,15 @@ public final class GearSystem {
         this.random = random;
     }
 
+    /** The shared system. The first call loads the player's saved gear. */
     public static GearSystem getInstance() {
-        if (instance == null)
-            instance = new GearSystem(GachaBalance.load(), amount -> DiamondManager.getInstance().trySpend(amount),
-                new Random());
+        if (instance == null) {
+            GearSystem system = new GearSystem(GachaBalance.load(),
+                amount -> DiamondManager.getInstance().trySpend(amount), new Random());
+            system.saveFile = GearSave.defaultFile();
+            system.load();
+            instance = system;
+        }
         return instance;
     }
 
@@ -59,6 +67,12 @@ public final class GearSystem {
      */
     static GearSystem forTest(Properties balance, IntPredicate spendDiamonds, long seed) {
         return new GearSystem(GachaBalance.from(balance), spendDiamonds, new Random(seed));
+    }
+
+    /** Tests only, reached by reflection: save to and load from this file instead of none. */
+    GearSystem withSaveFile(File file) {
+        this.saveFile = file;
+        return this;
     }
 
     // Catalog (SCRUM-80)
@@ -94,6 +108,7 @@ public final class GearSystem {
             inventory.add(gear.id);
             pulled.add(new Pulled(gear, isNew));
         }
+        save();
         return PullResult.ok(pulled);
     }
 
@@ -137,16 +152,18 @@ public final class GearSystem {
     public int getOwnedCount(GearInfo gear) { return inventory.count(gear.id); }
 
     /**
-     * TODO[SCRUM-82]: load owned counts and both banners' pity counts from the save file.
-     * - Save by GearInfo.id, never by name, so renaming a gear keeps everyone's copies.
-     * - Skip ids the catalog no longer has (getGear returns null for them).
-     * - A missing or broken file means nothing owned and pity at 0, never a crash.
-     * - Leave room in the file format for the gear equipped on each ship (SCRUM-83).
+     * Reads owned gear and pity from the save file, replacing what is in memory.
+     * A missing or broken file means nothing owned and pity at 0, never a crash.
      */
-    public void load() { throw notBuilt("SCRUM-82", "load"); }
+    public void load() {
+        if (saveFile == null) inventory.clear();
+        else GearSave.load(saveFile, inventory, balance.pityLimit());
+    }
 
-    /** TODO[SCRUM-82]: write owned counts and both banners' pity counts to the save file. */
-    public void save() { throw notBuilt("SCRUM-82", "save"); }
+    /** Writes owned gear and pity to the save file. Pulls already save on their own. */
+    public void save() {
+        if (saveFile != null) GearSave.save(saveFile, inventory);
+    }
 
     /** One pull: pity first, then the rates, then a random gear of that rarity from this banner. */
     private GearInfo roll(Banner banner) {
@@ -177,9 +194,5 @@ public final class GearSystem {
             return random.nextDouble() < balance.featuredEpicShare()
                 ? GearCatalog.pool(EPIC, featured) : GearCatalog.pool(EPIC, null);
         return GearCatalog.pool(rarity, null);
-    }
-
-    private static UnsupportedOperationException notBuilt(String ticket, String method) {
-        return new UnsupportedOperationException(ticket + ": GearSystem." + method + " is not built yet");
     }
 }

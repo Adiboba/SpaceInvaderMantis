@@ -120,6 +120,12 @@ public final class DrawManager {
 		EnemyShipC1,
 		/** Third enemy ship - second form. */
 		EnemyShipC2,
+		/** Weaver enemy, zigzag bullets (SCRUM-28). */
+		EnemyShipD1,
+		EnemyShipD2,
+		/** Lancer enemy, charged lance (SCRUM-28). */
+		EnemyShipE1,
+		EnemyShipE2,
 		/** Bonus ship. */
 		EnemyShipSpecial,
 		/** Destroyed enemy ship. */
@@ -274,6 +280,12 @@ public final class DrawManager {
             //Title Screen
             spriteMap.put(SpriteType.Title, new boolean[96][40]);
             spriteMap.put(SpriteType.TAlien, new boolean[96][40]);
+
+			// New enemies (Mantis, SCRUM-28)
+			spriteMap.put(SpriteType.EnemyShipD1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipD2, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE2, new boolean[12][8]);
 
 			fileManager.loadSprite(spriteMap);
 			logger.info("Finished loading the sprites.");
@@ -522,6 +534,22 @@ public final class DrawManager {
 	/** Draws the bonus meteor. AUTHORED BY: VFX TEAM (Effection) */
 	public void drawMeteor(final Meteor meteor) {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
+	}
+
+	/** Draws a Debris Field block, with cracks once a rock is hit (SCRUM-91). */
+	public void drawBlock(final entity.Block block) {
+		int x = block.getPositionX();
+		int y = block.getPositionY();
+		int size = block.getWidth();
+		backBufferGraphics.setColor(block.getColor());
+		backBufferGraphics.fillRect(x, y, size, size);
+		backBufferGraphics.setColor(Color.BLACK);
+		if (block.getHitsLeft() < entity.Block.ROCK_HITS
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + 4, y + 3, x + size - 6, y + size - 4);
+		if (block.getHitsLeft() == 1
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + size - 5, y + 4, x + 6, y + size - 3);
 	}
 
 	/** Draws a meteor diamond. AUTHORED BY: VFX TEAM (Effection) */

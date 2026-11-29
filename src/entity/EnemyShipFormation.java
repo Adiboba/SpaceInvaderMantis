@@ -1,5 +1,6 @@
 package entity;
 
+import java.awt.Color;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -39,6 +40,16 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 	private static final int Y_SPEED = 4;
 	/** Speed of the bullets shot by the members. */
 	private static final int BULLET_SPEED = 4;
+	/** Weaver bullets flip sideways every this many frames (SCRUM-28). */
+	private static final int WEAVER_ZIGZAG_FRAMES = 12;
+	/** Sideways speed of a Weaver bullet. */
+	private static final int WEAVER_ZIGZAG_SPEED_X = 2;
+	/** A Lancer's lance: bullets in a line, faster than normal shots. */
+	private static final int LANCE_LENGTH = 3;
+	/** Vertical gap between the bullets of one lance. */
+	private static final int LANCE_SPACING = 14;
+	/** Speed of lance bullets. */
+	private static final int LANCE_SPEED = 7;
 	/** Proportion of differences between shooting times. */
 	private static final double SHOOTING_VARIANCE = .2;
 	/** Margin on the sides of the screen. */
@@ -164,6 +175,15 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 		Set<Integer> elitePositions = new HashSet<Integer>(
 				positions.subList(0, gameSettings.getTwoHitEnemyCount()));
 
+		// SCRUM-28: Weavers and Lancers take random columns of the bottom
+		// row, so they can shoot from the start of the level.
+		List<Integer> specialColumns = new ArrayList<Integer>();
+		for (int i = 0; i < this.nShipsWide; i++)
+			specialColumns.add(i);
+		Collections.shuffle(specialColumns);
+		int weavers = gameSettings.getWeaverCount();
+		int lancers = gameSettings.getLancerCount();
+
 		for (List<EnemyShip> column : this.enemyShips) {
 			for (int i = 0; i < this.nShipsHigh; i++) {
 				if (i / (float) this.nShipsHigh < PROPORTION_C)
@@ -176,7 +196,18 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 
 				int positionIndex = i * this.nShipsWide
 						+ this.enemyShips.indexOf(column);
-				int health = elitePositions.contains(positionIndex) ? 2 : 1;
+				if (i == this.nShipsHigh - 1) {
+					int slot = specialColumns.indexOf(
+							this.enemyShips.indexOf(column));
+					if (slot < weavers)
+						spriteType = SpriteType.EnemyShipD1;
+					else if (slot < weavers + lancers)
+						spriteType = SpriteType.EnemyShipE1;
+				}
+				boolean special = spriteType == SpriteType.EnemyShipD1
+						|| spriteType == SpriteType.EnemyShipE1;
+				int health = elitePositions.contains(positionIndex)
+						&& !special ? 2 : 1;
 				column.add(new EnemyShip((SEPARATION_DISTANCE 
 						* this.enemyShips.indexOf(column))
 								+ positionX, (SEPARATION_DISTANCE * i)
@@ -472,17 +503,60 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 		// For now, only ships in the bottom row are able to shoot.
 		int index = (int) (Math.random() * this.shooters.size());
 		EnemyShip shooter = this.shooters.get(index);
+		fireChargedLancers(bullets);
 
 		if (this.shootingCooldown.checkFinished()) {
 			this.shootingCooldown.reset();
-			bullets.add(BulletPool.getBullet(shooter.getPositionX()
-					+ shooter.width / 2, shooter.getPositionY(), BULLET_SPEED));
+			if (shooter.isLancer()) {
+				// Lancers glow red first and fire when the charge ends.
+				if (!shooter.isCharging())
+					shooter.startCharge();
+				return;
+			}
+			Bullet bullet = BulletPool.getBullet(shooter.getPositionX()
+					+ shooter.width / 2, shooter.getPositionY(), BULLET_SPEED);
+			if (shooter.isWeaver())
+				bullet.setZigzag(WEAVER_ZIGZAG_FRAMES, WEAVER_ZIGZAG_SPEED_X);
+			bullets.add(bullet);
+		}
+	}
+
+	/**
+	 * Moves every Lancer's charge on by the paused time, so a pause never
+	 * skips the red warning (SCRUM-28 review).
+	 *
+	 * @param pausedMilliseconds
+	 *            How long the game was paused.
+	 */
+	public final void resumeAfterPause(final long pausedMilliseconds) {
+		for (EnemyShip lancer : this.shooters)
+			lancer.delayCharge(pausedMilliseconds);
+	}
+
+	/**
+	 * Fires a lance from every Lancer whose warning glow just ended
+	 * (SCRUM-28): a short line of fast red bullets straight down.
+	 *
+	 * @param bullets
+	 *            Bullets set to add the lance to.
+	 */
+	private void fireChargedLancers(final Set<Bullet> bullets) {
+		for (EnemyShip lancer : this.shooters) {
+			if (!lancer.isLancer() || !lancer.finishCharge())
+				continue;
+			int x = lancer.getPositionX() + lancer.width / 2;
+			for (int k = 0; k < LANCE_LENGTH; k++) {
+				Bullet bullet = BulletPool.getBullet(x,
+						lancer.getPositionY() + k * LANCE_SPACING, LANCE_SPEED);
+				bullet.setColor(Color.RED);
+				bullets.add(bullet);
+			}
 		}
 	}
 
 	/**
 	 * Destroys a ship.
-	 * 
+	 *
 	 * @param destroyedShip
 	 *            Ship to be destroyed.
 	 */

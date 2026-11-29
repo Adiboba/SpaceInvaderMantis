@@ -43,7 +43,7 @@ public class AchievementManager {
     private static final int RUNCOIN_50_TARGET = 50;
 	/** The id we use for the weakest ship. */
 	public static final String STARTER_SHIP_ID = "starter";
-	/** Level that must be cleared to unlock Endless Mode. */
+	/** Level that must be cleared to unlock Infinity Void. */
 	private static final int ENDLESS_UNLOCK_LEVEL = 10;
 	/** Identifier of the Infinity Void achievement. */
 	private static final String INFINITY_VOID_ID = "infinity_void";
@@ -120,7 +120,7 @@ public class AchievementManager {
 	private void addInfinityVoidAchievement() {
 		addNormalAchievement(new Achievement(INFINITY_VOID_ID,
 				"Infinity Void", "Clear level " + ENDLESS_UNLOCK_LEVEL
-						+ " to unlock Endless Mode.", 0,
+						+ ".", 0,
 				SpriteType.InfinityVoid, this.playerProfile
 						.isAchievementUnlocked(INFINITY_VOID_ID),
 				new Color(160, 32, 240)));
