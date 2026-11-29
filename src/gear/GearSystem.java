@@ -227,6 +227,21 @@ public final class GearSystem {
         return n;
     }
 
+    /** Pieces of one set a ship needs on it for that set's bonus (SCRUM-84). */
+    public static final int SET_BONUS_PIECES = 3;
+
+    /**
+     * The set whose bonus is on for this ship: the one with all its pieces equipped (SCRUM-84).
+     * A ship has 3 slots, so at most one set can be complete.
+     *
+     * @return the complete set, or null when no set is complete.
+     */
+    public GearSet getActiveSet(ShipType ship) {
+        for (GearSet set : GearSet.values())
+            if (getSetCount(ship, set) >= SET_BONUS_PIECES) return set;
+        return null;
+    }
+
     // Selling (SCRUM-87)
 
     /** Diamonds paid for selling one copy of this rarity. */
