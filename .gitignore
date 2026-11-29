@@ -196,6 +196,10 @@ diamonds
 coins.tmp
 diamonds.tmp
 
+# Gear save (owned gear, pity), written at runtime (Gacha). The leading / keeps src/gear tracked.
+/gear-save
+/gear-save.tmp
+
 # Shop purchases and loadout, written at runtime (Currency System)
 /shop-owned
 /shop-owned.tmp
