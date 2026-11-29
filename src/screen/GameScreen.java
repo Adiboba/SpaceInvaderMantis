@@ -1145,8 +1145,14 @@ public class GameScreen extends Screen {
 			int countdown = (int) ((INPUT_DELAY
 					- (System.currentTimeMillis()
 					- this.gameStartTime)) / 1000);
-			drawManager.drawCountDown(this, this.level, countdown,
-					this.bonusLife);
+			engine.BossIntro bossIntro = engine.BossIntro.forLevel(this.level);
+			if (bossIntro != null && this.midBoss != null && countdown >= 4)
+				// Boss intro card instead of "Level N" (SCRUM-94).
+				drawManager.drawBossIntro(this, bossIntro,
+						this.midBoss.getMaxHp());
+			else
+				drawManager.drawCountDown(this, this.level, countdown,
+						this.bonusLife);
 			drawManager.drawHorizontalLine(this, this.height / 2 - this.height
 					/ 12);
 			drawManager.drawHorizontalLine(this, this.height / 2 + this.height
