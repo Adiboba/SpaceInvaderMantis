@@ -33,6 +33,8 @@ import engine.PurchaseManager;
 import engine.MeteorManager;
 import engine.BlockField;
 import engine.PlayerZone;
+import engine.DashBonus;
+import engine.SlashChant;
 import engine.ScreenShake;
 import engine.PointsEffect;
 import engine.PlayerSounds;
@@ -49,6 +51,8 @@ import entity.EnemyShipFormation;
 import entity.Entity;
 import entity.Particle;
 import entity.Ship;
+import gear.GearAPI.GearSet;
+import gear.GearSystem;
 import entity.StatusEffect;
 import item.ItemSystem;
 import item.ItemAPI.EventType;
@@ -270,6 +274,14 @@ public class GameScreen extends Screen {
 	private BlockField debris;
 	/** Up/down area for the ship on levels 11-20, else null (SCRUM-92). */
 	private PlayerZone playerZone;
+	/** Set A bonus (SCRUM-84): dash on double-tap, else null. */
+	private DashBonus dashBonus;
+	/** Set A bonus (SCRUM-84): whether this level's shield is still up. */
+	private boolean setShieldUp;
+	/** Where the last dash started, for its trail. */
+	private int dashFromX, dashFromY;
+	/** Set B bonus (SCRUM-84): chant and slash, else null. */
+	private SlashChant slashChant;
 	/** Points shown when enemies are destroyed. AUTHORED BY: VFX TEAM (Effection) */
 	private PointsEffect pointsEffect;
 	/** Ghost Trail ship effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -435,6 +447,13 @@ public class GameScreen extends Screen {
 		this.debris = new BlockField(this.level, this.width, this.height);
 		this.playerZone = this.gameSettings.isVerticalMovement()
 				? new PlayerZone(this.ship.getPositionY()) : null;
+		// Set bonuses (SCRUM-84): a ship with a whole set equipped gets its bonus.
+		GearSet activeSet = GearSystem.getInstance().getActiveSet(this.ship.getType());
+		this.dashBonus = activeSet == GearSet.A ? new DashBonus() : null;
+		this.setShieldUp = activeSet == GearSet.A; // one shield per level
+		this.slashChant = activeSet == GearSet.B ? new SlashChant() : null;
+		if (activeSet != null)
+			this.logger.info("Set " + activeSet + " bonus is on.");
 		this.pointsEffect = new PointsEffect(SEPARATION_LINE_HEIGHT);
 		this.scoreBoostPopups = new ArrayList<long[]>(); // Item System (Team CS)
 		// Warp In effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -565,6 +584,13 @@ public class GameScreen extends Screen {
 				if (moveLeft && !isLeftBorder) {
 					this.ship.moveLeft();
 				}
+				boolean moveUp = inputManager.isKeyDown(
+						this.keyBindings.getKey(KeyBindings.Action.MOVE_UP));
+				boolean moveDown = inputManager.isKeyDown(
+						this.keyBindings.getKey(KeyBindings.Action.MOVE_DOWN));
+				if (this.dashBonus != null) // Set A dash (SCRUM-84)
+					dash(this.dashBonus.update(System.currentTimeMillis(),
+							moveLeft, moveRight, moveUp, moveDown));
 				if (this.playerZone != null) // Up/down on levels 11-20 (SCRUM-92)
 					this.ship.setPositionY(this.playerZone.move(
 							this.ship.getPositionY(), this.ship.getSpeed(),
@@ -572,8 +598,19 @@ public class GameScreen extends Screen {
 									.getKey(KeyBindings.Action.MOVE_UP)),
 							inputManager.isKeyDown(this.keyBindings
 									.getKey(KeyBindings.Action.MOVE_DOWN))));
-				if (inputManager.isKeyDown(
-						this.keyBindings.getKey(KeyBindings.Action.SHOOT))) {
+				// Set B chant (SCRUM-84): standing still and holding SHOOT chants instead of shooting.
+				boolean shootHeld = inputManager.isKeyDown(
+						this.keyBindings.getKey(KeyBindings.Action.SHOOT));
+				boolean chanting = this.slashChant != null
+						&& this.slashChant.update(System.currentTimeMillis(),
+								!moveLeft && !moveRight && !moveUp && !moveDown,
+								shootHeld);
+				if (chanting && this.slashChant.tryRelease(
+						System.currentTimeMillis(),
+						this.ship.getPositionX() + this.ship.getWidth() / 2,
+						this.ship.getPositionY()))
+					this.screenShake.trigger();
+				if (shootHeld && !chanting) {
 					// Count bullets, not trigger pulls: Two Way fires two at
 					// once, and accuracy is kills per bullet.
 					int bulletsBefore = this.bullets.size();
@@ -603,6 +640,8 @@ public class GameScreen extends Screen {
 			}
 
 			this.ship.update();
+			if (this.slashChant != null) // Set B slash flies and cuts (SCRUM-84)
+				updateSlash();
 			if (this.midBoss != null) {
 				if (this.bossStatus.canAct(this.items.enemiesFrozen()
 						&& !this.midBoss.isFreezeImmune())) {
@@ -1043,6 +1082,33 @@ public class GameScreen extends Screen {
 	/**
 	 * Draws the elements associated with the screen.
 	 */
+	/** Draws the set bonus effects around the ship (SCRUM-84). */
+	private void drawSetBonus() {
+		long now = System.currentTimeMillis();
+		boolean shipShown = !this.ship.isDestroyed() && !this.levelFinished;
+		if (this.dashBonus != null) {
+			long sinceDash = now - this.dashBonus.getLastDash();
+			if (this.dashBonus.getLastDash() != 0 && sinceDash < 150)
+				SetBonusArt.drawDashTrail(drawManager, this.ship,
+						this.dashFromX, this.dashFromY, sinceDash / 150.0);
+			if (this.setShieldUp && shipShown)
+				SetBonusArt.drawSetShield(drawManager, this.ship);
+			if (shipShown)
+				SetBonusArt.drawCooldownBar(drawManager, this.ship,
+						this.dashBonus.readiness(now), SetBonusArt.SET_A_COLOR);
+		}
+		if (this.slashChant != null) {
+			if (this.slashChant.isSlashActive() && !this.levelFinished)
+				SetBonusArt.drawSlash(drawManager, this.slashChant);
+			if (this.slashChant.isChanting() && shipShown)
+				SetBonusArt.drawChantBox(drawManager, this.ship,
+						this.slashChant.getLine(now), this.width);
+			if (shipShown)
+				SetBonusArt.drawCooldownBar(drawManager, this.ship,
+						this.slashChant.readiness(now), SetBonusArt.SET_B_COLOR);
+		}
+	}
+
 	private void draw() {
 		drawManager.initDrawing(this);
 
@@ -1075,6 +1141,7 @@ public class GameScreen extends Screen {
 			if (this.warpIn != null && this.warpIn.takeImpact())
 				this.screenShake.trigger();
 			drawManager.drawItemShield(this.ship, this.items); // Item System (Team CS)
+			drawSetBonus(); // SCRUM-84
 			if (this.enemyShipSpecial != null)
 				drawManager.drawEntity(this.enemyShipSpecial,
 						this.enemyShipSpecial.getPositionX(),
@@ -1268,8 +1335,11 @@ public class GameScreen extends Screen {
 				if (checkCollision(bullet, this.ship) && !this.levelFinished) {
 					recyclable.add(bullet);
 					if (!this.ship.isDestroyed()
-							&& !this.items.tryBlockHit()) { // Shield item (Team CS)
+							&& !this.items.tryBlockHit() // Shield item (Team CS)
+							&& !tryBlockWithSetShield()) { // Set A shield (SCRUM-84)
 						this.ship.destroy();
+						if (this.slashChant != null) // a hit breaks the Set B chant (SCRUM-84)
+							this.slashChant.cancel();
 						this.lives--;
                         PlayerSounds.playHit(this.lives); // <-- Ajout du son
 						this.tookDamage = true; // Survivor tiers (Mantis)
@@ -1304,25 +1374,7 @@ public class GameScreen extends Screen {
 								SoundManager.getInstance().playSfx(Sound.ENEMY_HIT);
 								continue;
 							}
-							addScore(this.items.scoreFor(enemyShip.getPointValue()));
-							this.shipsDestroyed++;
-							spawnSparkles(enemyShip);
-							this.enemyShipFormation.destroy(enemyShip);
-							if (this.lightningOn) // Lightning Chain. AUTHORED BY: VFX TEAM (Effection)
-								this.lightningChain.onKill(
-										enemyShip.getPositionX() + enemyShip.getWidth() / 2,
-										enemyShip.getPositionY() + enemyShip.getHeight() / 2,
-										aliveEnemyCenters());
-							this.screenShake.trigger();
-							this.pointsEffect.spawn(
-									enemyShip.getPositionX() + enemyShip.getWidth() / 2,
-									enemyShip.getPositionY() + enemyShip.getHeight() / 2,
-									enemyShip.getPointValue());
-							queueScoreBoostPopup(enemyShip, false); // Item System (Team CS)
-							maybeDropCoin(enemyShip);
-							this.items.onEnemyDefeated(enemyShip, false);
-							showUnlockedAchievement(Core.getAchievementManager()
-									.recordEnemyDefeated());
+							defeatEnemy(enemyShip);
 							recyclable.add(bullet);
 						}
 					}
@@ -1356,6 +1408,95 @@ public class GameScreen extends Screen {
 		this.bullets.removeAll(recyclable);
 		BulletPool.recycle(recyclable);
 		this.debris.releaseShrapnel(this.bullets); // Debris Field (SCRUM-91)
+	}
+
+	/**
+	 * Gives the rewards for a formation enemy that was just killed and removes
+	 * it: score, sparkles, coin drop, achievements. Used by bullets and by the
+	 * Set B slash (SCRUM-84).
+	 */
+	private void defeatEnemy(final EnemyShip enemyShip) {
+		addScore(this.items.scoreFor(enemyShip.getPointValue()));
+		this.shipsDestroyed++;
+		spawnSparkles(enemyShip);
+		this.enemyShipFormation.destroy(enemyShip);
+		if (this.lightningOn) // Lightning Chain. AUTHORED BY: VFX TEAM (Effection)
+			this.lightningChain.onKill(
+					enemyShip.getPositionX() + enemyShip.getWidth() / 2,
+					enemyShip.getPositionY() + enemyShip.getHeight() / 2,
+					aliveEnemyCenters());
+		this.screenShake.trigger();
+		this.pointsEffect.spawn(
+				enemyShip.getPositionX() + enemyShip.getWidth() / 2,
+				enemyShip.getPositionY() + enemyShip.getHeight() / 2,
+				enemyShip.getPointValue());
+		queueScoreBoostPopup(enemyShip, false); // Item System (Team CS)
+		maybeDropCoin(enemyShip);
+		this.items.onEnemyDefeated(enemyShip, false);
+		showUnlockedAchievement(Core.getAchievementManager()
+				.recordEnemyDefeated());
+	}
+
+	/** Moves the Set B slash and cuts what it reaches (SCRUM-84). */
+	private void updateSlash() {
+		this.slashChant.moveSlash(System.currentTimeMillis(), SEPARATION_LINE_HEIGHT);
+		if (!this.slashChant.isSlashActive())
+			return;
+		if (this.midBoss != null) {
+			Entity boss = (Entity) this.midBoss;
+			if (!this.midBoss.isDestroyed()
+					&& this.slashChant.touches(boss.getPositionX(), boss.getPositionY(),
+							boss.getWidth(), boss.getHeight())
+					&& this.slashChant.takeBossHit()) {
+				// Heavy damage, not a kill: a few hits at once, like that many bullets.
+				for (int i = 0; i < SlashChant.BOSS_DAMAGE && !this.midBoss.isDestroyed(); i++)
+					addScore(this.midBoss.manageCollisionsBoss(null));
+				this.screenShake.trigger();
+				if (this.midBoss.isDestroyed()) {
+					this.shipsDestroyed++;
+					showUnlockedAchievement(Core.getAchievementManager()
+							.recordBossDefeated());
+					showUnlockedAchievement(Core.getAchievementManager()
+							.recordEnemyDefeated());
+				}
+			}
+			return;
+		}
+		for (EnemyShip enemyShip : this.enemyShipFormation)
+			if (!enemyShip.isDestroyed()
+					&& this.slashChant.touches(enemyShip.getPositionX(),
+							enemyShip.getPositionY(), enemyShip.getWidth(),
+							enemyShip.getHeight())
+					&& enemyShip.takeDamage(enemyShip.getHealth()))
+				defeatEnemy(enemyShip);
+	}
+
+	/** Uses this level's Set A shield on a hit, if it is still up (SCRUM-84). */
+	private boolean tryBlockWithSetShield() {
+		if (!this.setShieldUp)
+			return false;
+		this.setShieldUp = false;
+		this.screenShake.trigger();
+		this.logger.info("Set shield blocked a hit.");
+		return true;
+	}
+
+	/** Moves the ship by a Set A dash, kept on screen and in the zone (SCRUM-84). */
+	private void dash(final DashBonus.Direction direction) {
+		if (direction == null)
+			return;
+		this.dashFromX = this.ship.getPositionX();
+		this.dashFromY = this.ship.getPositionY();
+		if (direction.dx != 0) {
+			int x = this.ship.getPositionX() + direction.dx * DashBonus.DISTANCE;
+			this.ship.setPositionX(Math.max(1,
+					Math.min(this.width - this.ship.getWidth() - 1, x)));
+		}
+		if (direction.dy != 0 && this.playerZone != null) // up/down only where the ship may move vertically
+			this.ship.setPositionY(this.playerZone.move(this.ship.getPositionY(),
+					DashBonus.DISTANCE, direction.dy < 0, direction.dy > 0));
+		if (this.slashChant != null)
+			this.slashChant.cancel();
 	}
 
 	/**
