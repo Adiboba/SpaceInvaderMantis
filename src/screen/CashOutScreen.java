@@ -133,7 +133,7 @@ public class CashOutScreen extends Screen {
 		this.drawManager.drawCenteredRegularString(this,
 				"Diamonds banked", this.height / 2 + 25);
 
-		drawRiskPreview(this.height / 2 + 60);
+		drawRiskPreview(this.height / 2 + 85);
 
         drawManager.drawKeyHints(this,
                 "space risk it on level " + nextLevel + "\nesc cash out and end run");
@@ -166,10 +166,10 @@ public class CashOutScreen extends Screen {
 				+ this.nextLevel + " for +" + this.nextLevel + " diamonds",
 				positionY);
 		String outcome = this.nextLevel >= Core.getNumLevels()
-				? "Final level: " + diamondsIfNextLevelCleared()
-						+ " banked automatically"
+				? "Final level: auto-banks "
+						+ diamondsIfNextLevelCleared()
 				: "Then " + diamondsIfNextLevelCleared() + " at risk";
 		this.drawManager.drawCenteredRegularString(this, outcome,
-				positionY + 20);
+				positionY + 25);
 	}
 }
