@@ -2,7 +2,7 @@ package engine;
 
 /**
  * Set B's 3-piece bonus (SCRUM-84): stand still and hold SPACE through a
- * three-line chant, one second per line, to release a slash that flies up and
+ * three-line chant, two seconds per line, to release a slash that flies up and
  * cuts through the 3 columns in front of the ship. Then a cooldown.
  * GameScreen does the damage; this class keeps the timing and where the slash is.
  * Times are passed in, so tests don't have to wait.
@@ -12,8 +12,13 @@ public final class SlashChant {
 	/** The chant, one line per second. */
 	public static final String[] LINES = { "SCALE OF THE DRAGONS", "RECOIL",
 			"TWIN METEORS" };
+	/**
+	 * How long SPACE must be held while standing still before the chant
+	 * starts, in ms. Until then SPACE shoots as usual, so a tap still fires.
+	 */
+	public static final long HOLD_MS = 500;
 	/** How long each line takes, in ms. */
-	public static final long LINE_MS = 1000;
+	public static final long LINE_MS = 2000;
 	/** The whole chant, in ms. */
 	public static final long CHANT_MS = LINE_MS * LINES.length;
 	/** Time after a slash before the next chant can start, in ms. */
@@ -29,6 +34,8 @@ public final class SlashChant {
 	/** How many hits a boss takes from one slash. */
 	public static final int BOSS_DAMAGE = 2;
 
+	/** When SPACE started being held while still, or -1. */
+	private long holdStart = -1;
 	/** When the current chant started, or -1 when not chanting. */
 	private long chantStart = -1;
 	/** When the last slash was released, or 0 for never. */
@@ -49,16 +56,19 @@ public final class SlashChant {
 	 * @param still     Whether no move key is held.
 	 * @param spaceHeld Whether SPACE is held.
 	 * @return true while chanting: the ship doesn't shoot normally then.
+	 *         During the first HOLD_MS of a hold it is still false, so taps shoot.
 	 */
 	public boolean update(final long now, final boolean still,
 			final boolean spaceHeld) {
 		if (!still || !spaceHeld || !isReady(now)) {
-			this.chantStart = -1;
+			cancel();
 			return false;
 		}
-		if (this.chantStart < 0)
+		if (this.holdStart < 0)
+			this.holdStart = now;
+		if (this.chantStart < 0 && now - this.holdStart >= HOLD_MS)
 			this.chantStart = now;
-		return true;
+		return this.chantStart >= 0;
 	}
 
 	/**
@@ -73,7 +83,7 @@ public final class SlashChant {
 			final int top) {
 		if (this.chantStart < 0 || now - this.chantStart < CHANT_MS)
 			return false;
-		this.chantStart = -1;
+		cancel();
 		this.lastSlash = now;
 		this.slashActive = true;
 		this.slashCenterX = centerX;
@@ -124,6 +134,7 @@ public final class SlashChant {
 
 	/** Stops the chant, for example when the ship is hit. */
 	public void cancel() {
+		this.holdStart = -1;
 		this.chantStart = -1;
 	}
 

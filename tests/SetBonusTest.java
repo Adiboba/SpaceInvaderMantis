@@ -105,34 +105,52 @@ public final class SetBonusTest {
     private static void chant() {
         SlashChant c = new SlashChant();
         long t = 50_000;
-        check(c.update(t, true, true), "still + holding SPACE starts the chant");
-        check(c.getLine(t) == 0 && SlashChant.LINES[0].equals("SCALE OF THE DRAGONS"), "line 1 first");
-        check(c.getLine(t + 1000) == 1 && SlashChant.LINES[1].equals("RECOIL"), "line 2 after 1 s");
-        check(c.getLine(t + 2000) == 2 && SlashChant.LINES[2].equals("TWIN METEORS"), "line 3 after 2 s");
-        check(!c.tryRelease(t + 2999, 100, 600), "no slash before 3 s");
-        check(c.update(t + 2999, true, true), "still chanting");
-        check(c.tryRelease(t + 3000, 100, 600), "the slash comes out at 3 s");
+        long h = SlashChant.HOLD_MS;
+        check(SlashChant.CHANT_MS == 6000, "the chant takes 6 s");
+        check(!c.update(t, true, true), "the first moment of a hold still shoots, so a tap fires");
+        check(!c.update(t + h - 1, true, true), "still shooting just before the hold time");
+        c.update(t, true, false);
+        check(!c.update(t + 50, true, true) && !c.isChanting(), "a short tap never starts the chant");
+        c.update(t + 100, true, false);
+
+        long s = t + 1000;
+        c.update(s, true, true);
+        check(c.update(s + h, true, true), "holding SPACE still for the hold time starts the chant");
+        long cs = s + h;
+        check(c.getLine(cs) == 0 && SlashChant.LINES[0].equals("SCALE OF THE DRAGONS"), "line 1 first");
+        check(c.getLine(cs + 1999) == 0, "line 1 stays for 2 s");
+        check(c.getLine(cs + 2000) == 1 && SlashChant.LINES[1].equals("RECOIL"), "line 2 after 2 s");
+        check(c.getLine(cs + 4000) == 2 && SlashChant.LINES[2].equals("TWIN METEORS"), "line 3 after 4 s");
+        check(c.update(cs + 5999, true, true), "still chanting");
+        check(!c.tryRelease(cs + 5999, 100, 600), "no slash before 6 s");
+        check(c.tryRelease(cs + 6000, 100, 600), "the slash comes out 6 s into the chant");
         check(!c.isChanting() && c.isSlashActive(), "the chant is over, the slash flies");
-        check(!c.update(t + 3100, true, true), "no new chant while cooling down, so SPACE shoots normally");
+        check(!c.update(cs + 6100, true, true), "no new chant while cooling down, so SPACE shoots normally");
 
         SlashChant moved = new SlashChant();
         moved.update(t, true, true);
-        moved.update(t + 2500, true, true);
-        check(!moved.update(t + 2600, false, true), "moving stops the chant");
-        moved.update(t + 2700, true, true);
-        check(!moved.tryRelease(t + 3100, 0, 0), "and it starts again from the beginning");
-        check(moved.tryRelease(t + 2700 + SlashChant.CHANT_MS, 0, 0), "a full chant after that works");
+        moved.update(t + h, true, true);
+        moved.update(t + 4000, true, true);
+        check(!moved.update(t + 4100, false, true) && !moved.isChanting(), "moving stops the chant");
+        moved.update(t + 4200, true, true);
+        check(!moved.isChanting(), "standing still again first needs the hold time again");
+        moved.update(t + 4200 + h, true, true);
+        check(!moved.tryRelease(t + 4200 + h + 5000, 0, 0), "and the chant starts from the beginning");
+        check(moved.tryRelease(t + 4200 + h + SlashChant.CHANT_MS, 0, 0), "a full chant after that works");
 
         SlashChant letGo = new SlashChant();
         letGo.update(t, true, true);
-        check(!letGo.update(t + 1500, true, false), "letting go of SPACE stops the chant");
-        check(!letGo.tryRelease(t + 3000, 0, 0), "so nothing comes out");
+        letGo.update(t + h, true, true);
+        check(!letGo.update(t + 3000, true, false), "letting go of SPACE stops the chant");
+        check(!letGo.tryRelease(t + h + 6000, 0, 0), "so nothing comes out");
     }
 
     private static void slash() {
         SlashChant c = new SlashChant();
         long t = 90_000;
         c.update(t, true, true);
+        c.update(t + SlashChant.HOLD_MS, true, true);
+        t += SlashChant.HOLD_MS;
         check(c.tryRelease(t + SlashChant.CHANT_MS, 270, 650), "release at x 270, y 650");
         check(c.getLeft() == 270 - 60 && c.getRight() == 270 + 60, "it covers 3 columns of 40 px around the ship");
         check(!c.touches(400, 100, 20, 16), "an enemy far up is not hit yet");
