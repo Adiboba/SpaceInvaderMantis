@@ -6,6 +6,7 @@ import engine.Core;
 import engine.CoinDropManager;
 import engine.GameSettings;
 import engine.GameState;
+import engine.LevelTable;
 import engine.DrawManager.SpriteType;
 import entity.Bullet;
 import entity.EnemyShip;
@@ -46,9 +47,7 @@ public final class TwoHitEnemyTest {
     public static void main(String[] args) throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         for (int level = 1; level <= 10; level++) {
-            Field field = Core.class.getDeclaredField("SETTINGS_LEVEL_" + level);
-            field.setAccessible(true);
-            GameSettings settings = (GameSettings) field.get(null);
+            GameSettings settings = LevelTable.all().get(level - 1);
             check(settings.isDiagonalMovement() == (level == 3 || level == 9),
                 "Diagonal stage placement " + level);
             EnemyShipFormation formation = new EnemyShipFormation(settings);
@@ -64,9 +63,7 @@ public final class TwoHitEnemyTest {
                 * settings.getFormationHeight(), "Formation size " + level);
         }
         for (int level : new int[] {6, 9}) {
-            Field field = Core.class.getDeclaredField("SETTINGS_LEVEL_" + level);
-            field.setAccessible(true);
-            GameSettings settings = (GameSettings) field.get(null);
+            GameSettings settings = LevelTable.all().get(level - 1);
             Set<String> layouts = new java.util.HashSet<>();
             boolean upperRowElite = false;
             for (int attempt = 0; attempt < 50; attempt++) {
