@@ -16,6 +16,8 @@ import gear.GearAPI.EquipFailure;
 import gear.GearAPI.GearInfo;
 import gear.GearAPI.GearSet;
 import gear.GearAPI.GearSlot;
+import gear.GearAPI.Rarity;
+import gear.GearAPI.SellFailure;
 import gear.GearSystem;
 import shop.ShapeSkin;
 import shop.ShopCatalog;
@@ -23,6 +25,7 @@ import shop.ShopCatalog;
 /**
  * Gear page, opened from Customize (SCRUM-83): each ship's three slots around the ship, and a 4 x 4 grid of
  * every gear for the chosen slot. Owned gear can be equipped; one copy fits one ship at a time.
+ * Spare copies can be sold for diamonds (SCRUM-87).
  * Gear has no stats yet, so there is no stats panel until the team agrees them (SCRUM-81).
  */
 public class GearScreen extends Screen {
@@ -44,14 +47,17 @@ public class GearScreen extends Screen {
     private static final int BUTTON_Y = 530;
     private static final int BUTTON_H = 30;
     private static final int MESSAGE_MS = 1800;
+    /** Time to press sell a second time on an Epic or Legendary. */
+    private static final int CONFIRM_MS = 2500;
     private static final Color SLOT_ON = new Color(255, 159, 67);
+    private static final Color SELL = new Color(255, 200, 0);
     private static final Color WARNING = new Color(255, 120, 120);
     /** Slot order for left and right: wing on the left, engine on top, thrusters on the right. */
     private static final GearSlot[] SLOT_ORDER = { GearSlot.WING, GearSlot.ENGINE, GearSlot.THRUSTERS };
 
     private static final int[] KEYS = { KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT, KeyEvent.VK_UP, KeyEvent.VK_DOWN,
         KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_W, KeyEvent.VK_S, KeyEvent.VK_SPACE, KeyEvent.VK_ENTER,
-        KeyEvent.VK_ESCAPE };
+        KeyEvent.VK_ESCAPE, KeyEvent.VK_X };
 
     private final GearSystem gear = GearSystem.getInstance();
     private final ShipType[] ships = ShipType.values();
@@ -62,6 +68,9 @@ public class GearScreen extends Screen {
     private String message = "";
     private Color messageColor = Color.GREEN;
     private long messageUntil;
+    /** Gear waiting for a second sell press, and until when. */
+    private GearInfo sellArmed;
+    private long sellArmedUntil;
     private boolean[] keysWereDown;
     private boolean mouseWasDown;
 
@@ -131,6 +140,7 @@ public class GearScreen extends Screen {
                     else moveGrid(-COLUMNS);
                 } else if (down && this.gridIndex + COLUMNS < grid().size()) moveGrid(COLUMNS);
                 else if (ok) toggleEquip();
+                else if (pressed(KeyEvent.VK_X)) sellSelected();
                 else if (back) moveZone(Zone.SLOTS);
                 break;
         }
@@ -164,6 +174,7 @@ public class GearScreen extends Screen {
                 return;
             }
         if (this.zone == Zone.GRID && equipButton().contains(x, y)) toggleEquip();
+        else if (this.zone == Zone.GRID && sellButton().contains(x, y)) sellSelected();
     }
 
     private void moveZone(final Zone next) {
@@ -210,6 +221,27 @@ public class GearScreen extends Screen {
             showMessage("Every copy is in use, on " + shipNames(this.gear.getShipsUsing(g)), WARNING);
         else
             showMessage("Equipped on " + ShopCatalog.shipName(ship), Color.GREEN);
+    }
+
+    /** Sells one copy of the chosen gear that is not on any ship. Epic and Legendary need a second press. */
+    private void sellSelected() {
+        GearInfo g = selected();
+        boolean precious = g.rarity.compareTo(Rarity.EPIC) >= 0;
+        boolean armed = g == this.sellArmed && System.currentTimeMillis() < this.sellArmedUntil;
+        if (precious && !armed && this.gear.getFreeCount(g) > 0) {
+            this.sellArmed = g;
+            this.sellArmedUntil = System.currentTimeMillis() + CONFIRM_MS;
+            showMessage("Sell this " + GearArt.rarityName(g.rarity) + "? Press sell again", SELL);
+            return;
+        }
+        this.sellArmed = null;
+        SellFailure failure = this.gear.sell(g);
+        if (failure == SellFailure.NOT_OWNED)
+            showMessage("Nothing to sell", WARNING);
+        else if (failure == SellFailure.ALL_COPIES_IN_USE)
+            showMessage("Copies on a ship can't be sold", WARNING);
+        else
+            showMessage("Sold 1 for " + this.gear.getSellPrice(g.rarity) + " diamonds", SELL);
     }
 
     private void leave() {
@@ -276,6 +308,10 @@ public class GearScreen extends Screen {
         return new Rectangle(DETAIL_X, BUTTON_Y, 110, BUTTON_H);
     }
 
+    private Rectangle sellButton() {
+        return new Rectangle(DETAIL_X + 122, BUTTON_Y, 114, BUTTON_H);
+    }
+
     // --- Drawing ---
 
     private void draw() {
@@ -291,7 +327,7 @@ public class GearScreen extends Screen {
             this.drawManager.drawCenteredSmallString(this, this.message, this.height - 96, this.messageColor);
         this.drawManager.drawKeyHints(this, this.zone == Zone.SHIP ? "left/right ship | down slots | esc back"
             : this.zone == Zone.SLOTS ? "left/right slot | space open | up ship | esc back"
-            : "arrows pick | space equip or remove | esc slots");
+            : "arrows pick | space equip | x sell | esc slots");
         this.drawManager.completeDrawing(this);
     }
 
@@ -401,6 +437,12 @@ public class GearScreen extends Screen {
             String label = here ? "REMOVE" : "EQUIP";
             this.drawManager.drawSmallString(label, b.x + b.width / 2 - this.drawManager.getSmallStringWidth(label) / 2,
                 b.y + 20, Color.GREEN);
+            Rectangle s = sellButton();
+            Color c = this.gear.getFreeCount(g) > 0 ? SELL : Color.GRAY;
+            this.drawManager.drawBox(s.x, s.y, s.width, s.height, c);
+            String sell = "SELL +" + this.gear.getSellPrice(g.rarity);
+            this.drawManager.drawSmallString(sell, s.x + s.width / 2 - this.drawManager.getSmallStringWidth(sell) / 2,
+                s.y + 20, c);
         }
     }
 
