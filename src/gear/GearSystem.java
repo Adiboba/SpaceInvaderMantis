@@ -12,7 +12,9 @@ import java.util.Properties;
 import java.util.Random;
 import java.util.function.IntPredicate;
 import engine.DiamondManager;
+import entity.Ship.ShipType;
 import gear.GearAPI.Banner;
+import gear.GearAPI.EquipFailure;
 import gear.GearAPI.GearInfo;
 import gear.GearAPI.GearSet;
 import gear.GearAPI.GearSlot;
@@ -26,8 +28,8 @@ import gear.GearAPI.Rarity;
  * Owned gear is permanent (kept across runs), so there is one shared instance, like DiamondManager.
  *
  * Built so far: the gear catalog (SCRUM-80), pulls, rates and pity (SCRUM-85),
- * and saving owned gear and pity (SCRUM-82).
- * Later stories add equipping per ship (SCRUM-83), sets (SCRUM-84) and selling (SCRUM-87).
+ * saving owned gear and pity (SCRUM-82) and equipping gear per ship (SCRUM-83).
+ * Later stories add set bonuses (SCRUM-84) and selling (SCRUM-87).
  * Gear has no stats or abilities yet: those wait until the team agrees them.
  */
 public final class GearSystem {
@@ -151,8 +153,58 @@ public final class GearSystem {
     /** How many copies of this gear the player owns, 0 if none. */
     public int getOwnedCount(GearInfo gear) { return inventory.count(gear.id); }
 
+    /** Copies owned that are not on any ship. */
+    public int getFreeCount(GearInfo gear) { return inventory.count(gear.id) - inventory.used(gear.id); }
+
+    // Equipping (SCRUM-83). Each ship has its own three slots; one copy fits one ship at a time.
+
+    /** The gear in this ship's slot, or null when the slot is empty. */
+    public GearInfo getEquipped(ShipType ship, GearSlot slot) {
+        String id = inventory.equipped(ship, slot);
+        return id == null ? null : GearCatalog.byId(id);
+    }
+
     /**
-     * Reads owned gear and pity from the save file, replacing what is in memory.
+     * Puts gear in its slot on ship, replacing whatever was there.
+     * @return null when it worked, otherwise why not (nothing changes then)
+     */
+    public EquipFailure equip(ShipType ship, GearInfo gear) {
+        if (gear.id.equals(inventory.equipped(ship, gear.slot))) return null;
+        if (inventory.count(gear.id) == 0) return EquipFailure.NOT_OWNED;
+        if (getFreeCount(gear) <= 0) return EquipFailure.ALL_COPIES_IN_USE;
+        inventory.setEquipped(ship, gear.slot, gear.id);
+        save();
+        return null;
+    }
+
+    /** Empties this ship's slot. The copy goes back to being free. */
+    public void unequip(ShipType ship, GearSlot slot) {
+        if (inventory.equipped(ship, slot) == null) return;
+        inventory.setEquipped(ship, slot, null);
+        save();
+    }
+
+    /** Ships that have this gear on them, in ship order. */
+    public List<ShipType> getShipsUsing(GearInfo gear) {
+        List<ShipType> ships = new ArrayList<>();
+        for (ShipType ship : ShipType.values())
+            for (GearSlot slot : GearSlot.values())
+                if (gear.id.equals(inventory.equipped(ship, slot))) ships.add(ship);
+        return ships;
+    }
+
+    /** How many pieces of set are on ship: 0 to 3. Legendary and Epic copies both count. */
+    public int getSetCount(ShipType ship, GearSet set) {
+        int n = 0;
+        for (GearSlot slot : GearSlot.values()) {
+            GearInfo g = getEquipped(ship, slot);
+            if (g != null && g.set == set) n++;
+        }
+        return n;
+    }
+
+    /**
+     * Reads owned gear, pity and equipped gear from the save file, replacing what is in memory.
      * A missing or broken file means nothing owned and pity at 0, never a crash.
      */
     public void load() {
@@ -160,7 +212,7 @@ public final class GearSystem {
         else GearSave.load(saveFile, inventory, balance.pityLimit());
     }
 
-    /** Writes owned gear and pity to the save file. Pulls already save on their own. */
+    /** Writes owned gear, pity and equipped gear to the save file. Pulls and equipping already save on their own. */
     public void save() {
         if (saveFile != null) GearSave.save(saveFile, inventory);
     }

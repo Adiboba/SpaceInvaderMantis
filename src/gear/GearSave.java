@@ -15,10 +15,14 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
+import entity.Ship.ShipType;
 import gear.GearAPI.Banner;
+import gear.GearAPI.GearInfo;
+import gear.GearAPI.GearSlot;
 
 /**
  * Reads and writes the gear save file (SCRUM-82). It sits next to the coins, diamonds and player profile files.
@@ -26,8 +30,9 @@ import gear.GearAPI.Banner;
  * Format, one "key=value" per line, in any order:
  *   own.set_a_wing_legendary=2     copies owned, by gear id (never by name)
  *   pity.A=13                       pulls on banner A since its last Legendary
+ *   equip.FAST_MOVE.WING=wing_1_rare   the gear in a ship's slot (SCRUM-83)
  * Lines this version doesn't know are skipped, so later stories can add their own keys
- * (for example equip.FAST_MOVE.WING=... for SCRUM-83) without breaking older saves.
+ * without breaking older saves.
  * Never throws: a missing or broken file just means starting empty, and a failed save is logged.
  */
 final class GearSave {
@@ -68,6 +73,22 @@ final class GearSave {
             return;
         }
         if (skipped > 0) LOGGER.warning("Skipped " + skipped + " unreadable line(s) in the gear save.");
+        dropExtraEquipped(inventory);
+    }
+
+    /** A save that equips more copies than are owned keeps the first ones (in ship and slot order). */
+    private static void dropExtraEquipped(GearInventory inventory) {
+        Map<String, Integer> placed = new HashMap<>();
+        for (ShipType ship : ShipType.values())
+            for (GearSlot slot : GearSlot.values()) {
+                String id = inventory.equipped(ship, slot);
+                if (id == null) continue;
+                int n = placed.merge(id, 1, Integer::sum);
+                if (n > inventory.count(id)) {
+                    inventory.setEquipped(ship, slot, null);
+                    LOGGER.warning("The gear save equips more " + id + " than are owned; emptied " + ship + " " + slot + ".");
+                }
+            }
     }
 
     /** Writes inventory to file, through a temporary file so a crash can't leave a half-written save. */
@@ -100,6 +121,11 @@ final class GearSave {
         Collections.sort(lines);
         for (Banner banner : Banner.values())
             lines.add("pity." + banner.name() + "=" + inventory.pity(banner));
+        for (ShipType ship : ShipType.values())
+            for (GearSlot slot : GearSlot.values()) {
+                String id = inventory.equipped(ship, slot);
+                if (id != null) lines.add("equip." + ship.name() + "." + slot.name() + "=" + id);
+            }
         return lines;
     }
 
@@ -124,6 +150,17 @@ final class GearSave {
                 int pulls = Integer.parseInt(value);
                 if (pulls < 0) return false;
                 inventory.setPity(banner, Math.min(pulls, pityLimit - 1));
+                return true;
+            }
+            if (key.startsWith("equip.")) {
+                String[] parts = key.substring(6).split("\\.");
+                if (parts.length != 2) return false;
+                ShipType ship = ShipType.valueOf(parts[0]);
+                GearSlot slot = GearSlot.valueOf(parts[1]);
+                GearInfo gear = GearCatalog.byId(value);
+                if (gear == null) return true; // gear removed from the game: the slot is just empty
+                if (gear.slot != slot) return false;
+                inventory.setEquipped(ship, slot, gear.id);
                 return true;
             }
             return true; // a key from a later version
