@@ -12,7 +12,9 @@ import entity.Ship;
 import item.ItemSystem;
 import screen.AchievementsScreen;
 import screen.CashOutScreen;
+import screen.GachaScreen;
 import screen.GameScreen;
+import screen.GearScreen;
 import screen.HighScoreScreen;
 import screen.MenuItem;
 import screen.ScoreScreen;
@@ -243,6 +245,22 @@ public final class Core {
 						+ " ship select screen at " + FPS + " fps.");
 				returnCode = frame.setScreen(currentScreen);
 				LOGGER.info("Closing ship select screen.");
+				break;
+			case 9:
+				// Gacha (SCRUM-86).
+				currentScreen = new GachaScreen(width, height, FPS);
+				LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+						+ " gacha screen at " + FPS + " fps.");
+				returnCode = frame.setScreen(currentScreen);
+				LOGGER.info("Closing gacha screen.");
+				break;
+			case 10:
+				// Gear page, opened from Customize (SCRUM-83).
+				currentScreen = new GearScreen(width, height, FPS);
+				LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+						+ " gear screen at " + FPS + " fps.");
+				returnCode = frame.setScreen(currentScreen);
+				LOGGER.info("Closing gear screen.");
 				break;
 			default:
 				// No screen for this code yet - back to the menu instead of

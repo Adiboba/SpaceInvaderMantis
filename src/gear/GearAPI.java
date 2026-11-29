@@ -37,6 +37,9 @@ public final class GearAPI {
     /** Why a pull did not happen. When a pull fails, nothing is spent, pulled or saved. */
     public enum PullFailure { NOT_ENOUGH_DIAMONDS, INVALID_COUNT }
 
+    /** Why gear could not be equipped. Nothing changes when equipping fails. */
+    public enum EquipFailure { NOT_OWNED, ALL_COPIES_IN_USE }
+
     /** One gear definition. Read-only; only GearCatalog creates these. */
     public static final class GearInfo {
         /** Stable key stored in save files. Never shown to players, never changed once released. */
