@@ -126,6 +126,9 @@ public class ShopScreen extends Screen {
 			KeyEvent.VK_V };
 
 	/** Tab shown. */
+	/** Extra space between description lines; the pixel font fills its whole line height. */
+	private static final int DESCRIPTION_LINE_GAP = 4;
+
 	private Tab tab = Tab.SHIPS;
 	/** Rows of the tab shown. */
 	private List<Entry> entries = new ArrayList<Entry>();
@@ -731,12 +734,12 @@ public class ShopScreen extends Screen {
 		for (String line : wrap(item.getDescription().toUpperCase(),
 				area.width - 205)) {
 			drawCentered(line, infoCenter, y, Color.WHITE);
-			y += lineHeight;
+			y += lineHeight + DESCRIPTION_LINE_GAP;
 		}
 		y += 5;
 		for (String line : extraLines(item)) {
 			drawCentered(line, infoCenter, y, new Color(170, 170, 170));
-			y += lineHeight;
+			y += lineHeight + DESCRIPTION_LINE_GAP;
 		}
 
 		int priceBaseline = buyRow().y - 10;
@@ -1136,8 +1139,9 @@ public class ShopScreen extends Screen {
 				break;
 			}
 			case EFFECT:
-				lines.add(purchases.isOwned(item) ? "SWITCH ON/OFF IN CUSTOMIZE"
-						: "LOOK ONLY - NO STAT CHANGE");
+				// The description already says "Look only".
+				if (purchases.isOwned(item))
+					lines.add("SWITCH ON/OFF IN CUSTOMIZE");
 				break;
 			default:
 				break;
