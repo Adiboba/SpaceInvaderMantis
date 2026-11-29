@@ -45,6 +45,12 @@ public class AchievementManager {
 	public static final String STARTER_SHIP_ID = "starter";
 	/** Level that must be cleared to unlock Infinity Void. */
 	private static final int ENDLESS_UNLOCK_LEVEL = 10;
+	/**
+	 * Level every required ship must clear for the all-ships achievement.
+	 * It stays level 10, as the achievement text says, now that the
+	 * campaign has 20 levels (SCRUM-92).
+	 */
+	private static final int ALL_SHIPS_LEVEL = 10;
 	/** Identifier of the Infinity Void achievement. */
 	private static final String INFINITY_VOID_ID = "infinity_void";
 	/** Keep track of item used by player*/
@@ -497,7 +503,7 @@ public class AchievementManager {
 	 */
 	public final Achievement recordLevelCompleted(final int level,
 			final String shipId, final boolean victory) {
-		if (!victory || level != Core.getNumLevels()
+		if (!victory || level != ALL_SHIPS_LEVEL
 				|| !this.level10RosterConfigured
 				|| !this.requiredLevel10Ships.contains(shipId))
 			return null;

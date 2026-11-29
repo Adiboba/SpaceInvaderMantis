@@ -22,6 +22,10 @@ public final class KeyBindings {
 		MOVE_LEFT("Move Left", KeyEvent.VK_LEFT),
 		/** Moves the ship right. */
 		MOVE_RIGHT("Move Right", KeyEvent.VK_RIGHT),
+		/** Moves the ship up, on levels with a player zone (SCRUM-92). */
+		MOVE_UP("Move Up", KeyEvent.VK_UP),
+		/** Moves the ship down, on levels with a player zone (SCRUM-92). */
+		MOVE_DOWN("Move Down", KeyEvent.VK_DOWN),
 		/** Fires a bullet. */
 		SHOOT("Shoot", KeyEvent.VK_SPACE),
 		/** Opens and closes the pause menu. */

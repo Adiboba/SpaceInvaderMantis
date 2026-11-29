@@ -32,6 +32,7 @@ import engine.GlitchEffect;
 import engine.PurchaseManager;
 import engine.MeteorManager;
 import engine.BlockField;
+import engine.PlayerZone;
 import engine.ScreenShake;
 import engine.PointsEffect;
 import engine.PlayerSounds;
@@ -267,6 +268,8 @@ public class GameScreen extends Screen {
 	private MeteorManager meteors;
 	/** Debris Field blocks between the player and the enemies (SCRUM-91). */
 	private BlockField debris;
+	/** Up/down area for the ship on levels 11-20, else null (SCRUM-92). */
+	private PlayerZone playerZone;
 	/** Points shown when enemies are destroyed. AUTHORED BY: VFX TEAM (Effection) */
 	private PointsEffect pointsEffect;
 	/** Ghost Trail ship effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -432,6 +435,8 @@ public class GameScreen extends Screen {
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
 		this.debris = new BlockField(this.level, this.width, this.height);
+		this.playerZone = this.gameSettings.isVerticalMovement()
+				? new PlayerZone(this.ship.getPositionY()) : null;
 		this.pointsEffect = new PointsEffect(SEPARATION_LINE_HEIGHT);
 		this.scoreBoostPopups = new ArrayList<long[]>(); // Item System (Team CS)
 		// Warp In effect, null if not bought or switched off. AUTHORED BY: VFX TEAM (Effection) */
@@ -562,6 +567,13 @@ public class GameScreen extends Screen {
 				if (moveLeft && !isLeftBorder) {
 					this.ship.moveLeft();
 				}
+				if (this.playerZone != null) // Up/down on levels 11-20 (SCRUM-92)
+					this.ship.setPositionY(this.playerZone.move(
+							this.ship.getPositionY(), this.ship.getSpeed(),
+							inputManager.isKeyDown(this.keyBindings
+									.getKey(KeyBindings.Action.MOVE_UP)),
+							inputManager.isKeyDown(this.keyBindings
+									.getKey(KeyBindings.Action.MOVE_DOWN))));
 				if (inputManager.isKeyDown(
 						this.keyBindings.getKey(KeyBindings.Action.SHOOT))) {
 					// Count bullets, not trigger pulls: Two Way fires two at
@@ -1079,6 +1091,9 @@ public class GameScreen extends Screen {
 						coin.getPositionY());
 			this.meteors.draw(drawManager); // VFX TEAM (Effection): draws the meteor and its diamonds
 			this.debris.draw(drawManager); // Debris Field (SCRUM-91)
+			if (this.playerZone != null) // Zone boundary (SCRUM-92)
+				drawManager.drawHorizontalLine(this,
+						this.playerZone.getTop() - 2);
 			drawManager.drawItemDrops(this.items); // Item System (Team CS)
 			// HUD must stay still: remove shake offset.
 			drawManager.setWorldOffset(0, 0);
