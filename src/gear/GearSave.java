@@ -23,6 +23,7 @@ import entity.Ship.ShipType;
 import gear.GearAPI.Banner;
 import gear.GearAPI.GearInfo;
 import gear.GearAPI.GearSlot;
+import gear.GearAPI.Rarity;
 
 /**
  * Reads and writes the gear save file (SCRUM-82). It sits next to the coins, diamonds and player profile files.
@@ -31,6 +32,7 @@ import gear.GearAPI.GearSlot;
  *   own.set_a_wing_legendary=2     copies owned, by gear id (never by name)
  *   pity.A=13                       pulls on banner A since its last Legendary
  *   equip.FAST_MOVE.WING=wing_1_rare   the gear in a ship's slot (SCRUM-83)
+ *   autosell.COMMON=true            pulled copies of this rarity are sold if one is owned (SCRUM-87)
  * Lines this version doesn't know are skipped, so later stories can add their own keys
  * without breaking older saves.
  * Never throws: a missing or broken file just means starting empty, and a failed save is logged.
@@ -126,6 +128,8 @@ final class GearSave {
                 String id = inventory.equipped(ship, slot);
                 if (id != null) lines.add("equip." + ship.name() + "." + slot.name() + "=" + id);
             }
+        for (Rarity rarity : GearSystem.AUTO_SELLABLE)
+            lines.add("autosell." + rarity.name() + "=" + inventory.autoSells(rarity));
         return lines;
     }
 
@@ -161,6 +165,13 @@ final class GearSave {
                 if (gear == null) return true; // gear removed from the game: the slot is just empty
                 if (gear.slot != slot) return false;
                 inventory.setEquipped(ship, slot, gear.id);
+                return true;
+            }
+            if (key.startsWith("autosell.")) {
+                Rarity rarity = Rarity.valueOf(key.substring(9));
+                if (!GearSystem.AUTO_SELLABLE.contains(rarity)) return false;
+                if (!value.equals("true") && !value.equals("false")) return false;
+                inventory.setAutoSell(rarity, value.equals("true"));
                 return true;
             }
             return true; // a key from a later version

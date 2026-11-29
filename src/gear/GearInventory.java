@@ -2,26 +2,34 @@ package gear;
 
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import entity.Ship.ShipType;
 import gear.GearAPI.Banner;
 import gear.GearAPI.GearSlot;
+import gear.GearAPI.Rarity;
 
 /**
- * What the player owns: copies of each gear, each banner's pity count and the gear on each ship.
+ * What the player owns: copies of each gear, each banner's pity count, the gear on each ship
+ * and which rarities are auto-sold.
  * Kept by gear id, never by name. Only GearSystem changes it.
  */
 final class GearInventory {
     private final Map<String, Integer> owned = new LinkedHashMap<>();
     private final Map<Banner, Integer> pity = new EnumMap<>(Banner.class);
     private final Map<ShipType, Map<GearSlot, String>> equipped = new EnumMap<>(ShipType.class);
+    private final Set<Rarity> autoSell = EnumSet.noneOf(Rarity.class);
 
     /** Copies of this gear the player owns, 0 if none. */
     int count(String gearId) { return owned.getOrDefault(gearId, 0); }
 
     /** Adds one copy. */
     void add(String gearId) { owned.merge(gearId, 1, Integer::sum); }
+
+    /** Removes one copy. */
+    void remove(String gearId) { setCount(gearId, count(gearId) - 1); }
 
     /** Sets the copies owned, as read from a save file. 0 or less removes the gear. */
     void setCount(String gearId, int count) {
@@ -59,10 +67,18 @@ final class GearInventory {
         return n;
     }
 
+    boolean autoSells(Rarity rarity) { return autoSell.contains(rarity); }
+
+    void setAutoSell(Rarity rarity, boolean on) {
+        if (on) autoSell.add(rarity);
+        else autoSell.remove(rarity);
+    }
+
     /** Forgets everything, as when the save file is missing. */
     void clear() {
         owned.clear();
         pity.clear();
         equipped.clear();
+        autoSell.clear();
     }
 }
