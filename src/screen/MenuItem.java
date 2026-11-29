@@ -27,6 +27,8 @@ public enum MenuItem {
 	PLAY("Play", 2, true),
 	/** Customize screen (ship selection). */
 	SHIP_SELECT("Customize", 7, true),
+	/** Gacha screen: pull gear from the two banners (SCRUM-86). */
+	GACHA("Gacha", 9, true),
 	/** Shop screen. */
 	SHOP("Shop", 5, true),
 	/** Achievements screen. */
