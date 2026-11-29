@@ -1,84 +1,66 @@
-# Minimal Host Integration
+# Advanced Host Integration
 
-The `cardsystem` package contains no imports from the Mantis game packages. It uses a host adapter so the eventual integration can be kept to a few controlled calls.
+The module contains no imports from Mantis game packages. The host passes primitive snapshots and applies returned results to the actual game objects.
 
-## 1. Start and end a run
+## Start/end lifecycle
 
-```java
-CardSystem cards = new CardSystem();
-cards.initialize();
+Create and initialize one `CardSystem` per game application. Call `startRun(ShipProfile)` at the beginning of a run and `endRun()` after cash-out, defeat or a new run. Run state, pending rewards and temporary allies are cleared by `endRun()`.
 
-Map<String, Double> baseStats = new LinkedHashMap<String, Double>();
-baseStats.put("movementSpeed", 2.0);
-baseStats.put("firingRate", 1.33);
-baseStats.put("bulletDamage", 1.0);
-cards.startRun(new CardAPI.ShipProfile("standard", "Standard", baseStats));
+## Synchronize modifiers
 
-// On cash-out, defeat, or when starting a new run:
-cards.endRun();
-```
+Call `CardIntegration.synchronize(api, host)` after card/loadout changes, ship changes and at level start. Pass unmodified ship base stats into `ShipProfile`; Griffin Blessing adds +2 to all keys while equipped.
 
-Use the host's actual base-stat values when constructing `ShipProfile`. Griffin Blessing adds +2 to every key in that map while equipped.
+## Reward
 
-## 2. Level-completion reward
+Call `cards.onLevelCompleted(completedLevel)` after level completion. At levels 3, 6, 9, 12, ... it returns two choices. Render with `CardUI`, then call `api.chooseReward(choiceIndex)` once.
 
-Call once after a level has been completed:
+## Ricochet Rounds
 
-```java
-CardAPI.RewardOffer offer = cards.onLevelCompleted(completedLevel);
-if (offer != null) {
-    // Render offer.getChoices() with CardUI.
-    // On player selection:
-    cards.getAPI().chooseReward(selectedIndex); // 0 or 1
-}
-```
+1. Create a tracker per player projectile with `api.createRicochetTracker()`; `null` means the chance roll failed or the card is not equipped.
+2. On the projectile's original enemy collision, call `tracker.rememberInitialHit(enemyId)`.
+3. On every bounce, provide current projectile position and candidate `CombatTarget` snapshots to `CardIntegration.selectRicochetTarget(...)` (or `tracker.selectNextTarget(...)`).
+4. The module filters dead/friendly/already-hit targets, selects the nearest valid target within `maxDistance`, records the bounce and returns the chosen target. The host changes the projectile's velocity toward that target.
 
-The schedule is every three completed levels. The module prevents the same completed level from paying twice and preserves a pending offer if the host asks for it again.
+## Triple Space Shot
 
-## 3. UI and hitboxes
+On each firing event, call `CardIntegration.createProjectilePattern(...)`. The returned `ProjectilePattern` contains an origin and normalized direction vectors. Spawn one existing game projectile for each direction. The pattern has 3/4/5 directions based on equipped stacks.
+
+## Laser Conversion
+
+Create one `LaserCharge` controller for the current equipped state. Its current five-stack maximum charge reduction produces a 2-second charge (the controller has a 1.5-second hard floor if the stack cap is raised). Call `press(nowMillis)` when fire is pressed; use `getChargeProgress()` for UI feedback; call `CardIntegration.releaseLaser(...)` when fire is released. A successful release returns a `LaserBeam` line segment. Use `beam.findHitTargets(candidates)` for near-to-far piercing collision queries, then apply the beam damage and render it in the host.
+
+The controller is reusable: a successful release resets it for another full charge. Recreate it if the card is unequipped or the run/ship changes.
+
+## Lifesteal and Necromancy
+
+On each enemy defeat, create an `EnemyBlueprint` from the defeated enemy's archetype and combat data. Call the full overload:
 
 ```java
-CardUI cardUI = new CardUI();
-cardUI.loadAssets(new File("src/cardsystem"));
-List<Rectangle> cardBounds = cardUI.drawRewardScreen(
-    graphics, cards.getAPI().getPendingReward(), 0, 0, 540, 720, hoveredIndex);
+CardIntegration.onEnemyDefeated(api, host, enemyBlueprint,
+    nowMillis, playerHealth, playerMaxHealth);
 ```
 
-Use `findHoveredChoice(...)` to map mouse coordinates to choice index. Call `chooseReward(index)` on click. `CardUI` is a renderer only; the host owns the screen lifecycle and input loop.
+The module performs the Lifesteal roll and health clamp, then attempts Necromancy. On a successful Necromancy proc, it creates a run-managed `TemporaryAlly` and passes it to `Host.spawnManagedAlly`.
 
-## 4. Synchronize equipped effects
+Call `CardIntegration.updateAllies(...)` each frame/fixed update with current player coordinates and living hostile target snapshots. It returns `AllyAction` records (`MOVE_TO_TARGET`, `FOLLOW_PLAYER`, `ATTACK`, `IDLE`, `EXPIRED`) for the host to apply. The host must render the ally, resolve returned attack damage against its target, and remove the visible entity when it receives `EXPIRED`. The controller itself tracks ally health, duration, attack cooldown, target selection and movement intent. `TemporaryAlly.takeDamage(...)` can be used to update its module-side health when the displayed ally is hit.
 
-Implement `CardIntegration.Host` in one small adapter owned by the game integration layer. Call `CardIntegration.synchronize(api, host)` after a card is equipped/unequipped, after a ship changes, or at the start of a level. Do not recalculate modifiers every frame; `CardSystem` caches the snapshot until card state changes.
+The older `onEnemyDefeated(api, host, enemyTypeId)` overload remains for legacy adapters but only returns a simple archetype/duration event; use the full overload for managed ally behaviour.
 
-The host maps the snapshot to its own Ship, Bullet, Item, score and ability classes.
+## Griffin Blessing and Doom
 
-## 5. Enemy defeat events
+Griffin's +2 base-stat results are available through `api.getEffectiveBaseStats()`. Doom is deliberately activated through `CardIntegration.activateDoom(...)`; the module only returns a forward boss destination and consumes the equipped single-use card after a valid destination exists.
 
-Call once per enemy defeat:
+## Boundary
 
-```java
-CardIntegration.onEnemyDefeated(api, host, enemyArchetypeId);
-```
+The Card System handles mechanics and returns data/actions. The host still applies projectile spawning/velocity, beam rendering and damage, player health changes, actual enemy-ally sprite creation/removal, collision, and level transitions. No host game class is imported by this package.
 
-The host receives optional Lifesteal and Necromancy outcomes. Necromancy returns an archetype ID and duration; the host owns actual ally creation, collision and rendering.
 
-## 6. Ricochet and laser hooks
+## Central buffs and attributes
 
-- `api.createRicochetTracker()` rolls the equipped Ricochet chance. It returns `null` when no ricochet occurs; otherwise call `rememberInitialHit(firstHitEnemyId)` and use `recordBounce(targetId)` for each redirected target. This prevents bouncing back to an enemy already hit by the projectile.
-- `api.createLaserCharge()` returns a disabled controller if Laser Conversion is not equipped. While firing is held, call `press(nowMillis)` once and check `isCharged(nowMillis)`; on release call `release(nowMillis)`.
-- For the triple-shot card, read `api.getActiveEffects().getSpreadProjectiles()` when creating a shot.
+`CardManager` owns equipped-card buff aggregation and caches the derived snapshot. The host should read the public API rather than reaching into the manager:
 
-The host still owns projectile movement, collision, actual beam rendering and targeting.
+- `api.getActiveEffects()` for typed multipliers and advanced-effect configuration.
+- `api.getEffectiveBaseStats()` for ship base stats after Griffin Blessing.
+- `api.getEffectiveAttributes()` for one combined map containing host base attributes plus namespaced `card.*` modifiers.
 
-## 7. Doom
-
-```java
-CardAPI.DoomResult result = CardIntegration.activateDoom(
-    api, host, currentLevel, configuredBossLevels);
-```
-
-Only an equipped Doom card can activate. The result selects the nearest boss level strictly greater than the current level. Successful activation consumes Doom and asks the host to transition. Past boss levels are ignored.
-
-## 8. Independence guarantee
-
-This folder does not require edits to `Core.java`, `GameScreen.java`, `Ship.java`, `ItemAPI.java`, `GearSystem.java`, or the shop to compile or run its tests. Those files are only touched later when the team chooses to integrate the `CardIntegration.Host` adapter and event calls.
+Call these after card/loadout/ship changes or read them normally; the manager invalidates its cache when state changes. The host must apply the returned values to game objects.

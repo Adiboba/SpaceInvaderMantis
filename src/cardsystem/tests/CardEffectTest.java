@@ -29,10 +29,16 @@ public final class CardEffectTest {
         api.grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
         CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.36,
                 "three equipped Rapid Fire stacks add 36 percent");
+        CardTestSupport.close(api.getEffectiveAttributes().get("card.fireRateMultiplier").doubleValue(), 1.36,
+                "CardManager publishes the combined firing-rate attribute");
+        CardTestSupport.close(api.getEffectiveAttributes().get("firingRate").doubleValue(), 1.5,
+                "unmodified ship base attributes remain available in the unified view");
         int rapidSlot = api.getLoadoutSlots().indexOf(CardCatalog.RAPID_FIRE_CIRCUIT);
         CardTestSupport.check(api.unequip(rapidSlot), "Rapid Fire can be unequipped");
         CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.0,
                 "unequipped Rapid Fire has no effect");
+        CardTestSupport.close(api.getEffectiveAttributes().get("card.fireRateMultiplier").doubleValue(), 1.0,
+                "CardManager invalidates and refreshes attributes after unequipping");
         CardTestSupport.check(api.equip(CardCatalog.RAPID_FIRE_CIRCUIT, rapidSlot), "Rapid Fire can be re-equipped");
 
         api.grantCard(CardCatalog.HEAVY_ROUNDS);
@@ -117,20 +123,26 @@ public final class CardEffectTest {
                 "Griffin adds two to firing-rate base stat");
         CardTestSupport.close(effective.get("bulletDamage").doubleValue(), 6.0,
                 "Griffin adds two to bullet-damage base stat");
+        CardTestSupport.close(api.getEffectiveAttributes().get("card.griffinBlessing").doubleValue(), 1.0,
+                "unified attributes report active Griffin Blessing");
         api.unequip(api.getLoadoutSlots().indexOf(CardCatalog.GRIFFIN_BLESSING));
         CardTestSupport.check(!api.getActiveEffects().hasGriffinBlessing(),
                 "unequipped Griffin Blessing is inactive");
         CardTestSupport.close(api.getEffectiveBaseStats().get("movementSpeed").doubleValue(), 2.0,
                 "unequipping Griffin restores original base stat view");
+        CardTestSupport.close(api.getEffectiveAttributes().get("card.griffinBlessing").doubleValue(), 0.0,
+                "unified attributes clear Griffin state after unequipping");
 
         // Doom needs a free slot and is deliberately activated only while equipped.
         api.grantCard(CardCatalog.DOOM);
         CardAPI.DoomResult backwards = api.activateDoom(12, Arrays.asList(5, 10));
         CardTestSupport.check(!backwards.isActivated(), "Doom does not jump backward to a previous boss");
         CardTestSupport.check(api.getCard(CardCatalog.DOOM).isEquipped(), "failed Doom activation does not consume card");
-        CardAPI.DoomResult forward = api.activateDoom(12, Arrays.asList(5, 10, 15, 20));
+        CardAPI.DoomResult forward = api.activateDoom(12,
+                cardsystem.CardIntegration.getCampaignBossLevels());
         CardTestSupport.check(forward.isActivated(), "Doom activates when a future boss exists");
-        CardTestSupport.check(forward.getDestinationLevel() == 15, "Doom chooses the nearest upcoming boss");
+        CardTestSupport.check(forward.getDestinationLevel() == 15,
+                "Doom chooses level 15 from the current campaign boss list");
         CardTestSupport.check(api.getCard(CardCatalog.DOOM).getStacks() == 0,
                 "Doom is consumed after successful activation");
         system.endRun();

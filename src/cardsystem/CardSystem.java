@@ -5,6 +5,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Iterator;
 
 /**
  * Main facade and lifecycle owner. Create one instance per game application,
@@ -19,9 +20,8 @@ public final class CardSystem {
     private final CardAPI api;
     private boolean initialized;
     private boolean running;
-    private boolean effectsDirty = true;
-    private CardAPI.EffectSnapshot cachedEffects;
-    private Map<String, Double> cachedBaseStats = Collections.emptyMap();
+    private final List<CardAPI.TemporaryAlly> activeAllies = new ArrayList<CardAPI.TemporaryAlly>();
+    private long nextAllySequence = 1L;
 
     public CardSystem() { this(new Random()); }
 
@@ -44,6 +44,8 @@ public final class CardSystem {
         if (!initialized) throw new IllegalStateException("Call initialize() before startRun()");
         if (running) throw new IllegalStateException("A Card System run is already active");
         manager.startRun(initialShip);
+        activeAllies.clear();
+        nextAllySequence = 1L;
         rewardSystem.resetForNewRun();
         running = true;
         markEffectsDirty();
@@ -52,6 +54,7 @@ public final class CardSystem {
     public synchronized void endRun() {
         if (!initialized || !running) return;
         manager.endRun();
+        activeAllies.clear();
         rewardSystem.resetForNewRun();
         running = false;
         markEffectsDirty();
@@ -72,6 +75,7 @@ public final class CardSystem {
                 running ? manager.equippedCount() : 0,
                 running ? manager.collectionCount() : 0,
                 running ? manager.totalCardCopies() : 0,
+                running ? countActiveAllies() : 0,
                 running && manager.getShipProfile() != null ? manager.getShipProfile().getId() : null);
     }
 
@@ -166,9 +170,61 @@ public final class CardSystem {
         return effectEngine.rollLifestealOnEnemyDefeated(getActiveEffects(), random);
     }
 
+    synchronized CardAPI.LifestealResult rollLifestealOnEnemyDefeated(int currentHealth, int maxHealth) {
+        ensureRunning();
+        return effectEngine.rollLifestealOnEnemyDefeated(getActiveEffects(), currentHealth, maxHealth, random);
+    }
+
     synchronized CardAPI.AllyEvent rollNecromancyOnEnemyDefeated(String enemyTypeId) {
         ensureRunning();
         return effectEngine.rollNecromancyOnEnemyDefeated(getActiveEffects(), enemyTypeId, random);
+    }
+
+    synchronized CardAPI.TemporaryAlly trySummonTemporaryAlly(CardAPI.EnemyBlueprint defeatedEnemy,
+            long nowMillis) {
+        ensureRunning();
+        purgeInactiveAllies();
+        if (activeAllies.size() >= CardEffectEngine.MAX_ACTIVE_ALLIES) return null;
+        String allyId = "card-ally-" + nextAllySequence++;
+        CardAPI.TemporaryAlly ally = effectEngine.createTemporaryAlly(
+                getActiveEffects(), defeatedEnemy, nowMillis, allyId, random);
+        if (ally != null) activeAllies.add(ally);
+        return ally;
+    }
+
+    synchronized List<CardAPI.AllyAction> updateTemporaryAllies(long nowMillis,
+            double playerX, double playerY, List<CardAPI.CombatTarget> hostiles) {
+        ensureRunning();
+        List<CardAPI.AllyAction> actions = new ArrayList<CardAPI.AllyAction>();
+        Iterator<CardAPI.TemporaryAlly> iterator = activeAllies.iterator();
+        while (iterator.hasNext()) {
+            CardAPI.TemporaryAlly ally = iterator.next();
+            CardAPI.AllyAction action = ally.update(nowMillis, playerX, playerY, hostiles);
+            actions.add(action);
+            if (action.getType() == CardAPI.AllyAction.Type.EXPIRED) iterator.remove();
+        }
+        return Collections.unmodifiableList(actions);
+    }
+
+    private void purgeInactiveAllies() {
+        Iterator<CardAPI.TemporaryAlly> iterator = activeAllies.iterator();
+        while (iterator.hasNext()) if (!iterator.next().isActive()) iterator.remove();
+    }
+
+    private int countActiveAllies() {
+        int count = 0;
+        for (CardAPI.TemporaryAlly ally : activeAllies) if (ally.isActive()) count++;
+        return count;
+    }
+
+    synchronized List<CardAPI.TemporaryAllySnapshot> getActiveAllies() {
+        List<CardAPI.TemporaryAllySnapshot> result = new ArrayList<CardAPI.TemporaryAllySnapshot>();
+        if (running) {
+            for (CardAPI.TemporaryAlly ally : activeAllies) {
+                if (ally.isActive()) result.add(new CardAPI.TemporaryAllySnapshot(ally));
+            }
+        }
+        return Collections.unmodifiableList(result);
     }
 
     synchronized CardAPI.RicochetTracker createRicochetTracker() {
@@ -181,20 +237,25 @@ public final class CardSystem {
         return effectEngine.createLaserCharge(getActiveEffects());
     }
 
+    synchronized CardAPI.ProjectilePattern createProjectilePattern(double originX, double originY,
+            double aimX, double aimY) {
+        ensureRunning();
+        return effectEngine.createProjectilePattern(getActiveEffects(), originX, originY, aimX, aimY);
+    }
+
     synchronized CardAPI.EffectSnapshot getActiveEffects() {
         if (!running) return emptyEffects();
-        if (effectsDirty || cachedEffects == null) {
-            cachedEffects = effectEngine.calculate(manager);
-            cachedBaseStats = manager.getEffectiveBaseStats();
-            effectsDirty = false;
-        }
-        return cachedEffects;
+        return manager.getActiveEffects();
     }
 
     synchronized Map<String, Double> getEffectiveBaseStats() {
         if (!running || manager.getShipProfile() == null) return Collections.emptyMap();
-        if (effectsDirty || cachedEffects == null) getActiveEffects();
-        return cachedBaseStats;
+        return manager.getEffectiveBaseStats();
+    }
+
+    synchronized Map<String, Double> getEffectiveAttributes() {
+        if (!running) return Collections.emptyMap();
+        return manager.getEffectiveAttributes();
     }
 
     synchronized CardAPI.ShipProfile getShipProfile() {
@@ -247,9 +308,7 @@ public final class CardSystem {
     }
 
     private void markEffectsDirty() {
-        effectsDirty = true;
-        cachedEffects = null;
-        cachedBaseStats = Collections.emptyMap();
+        if (manager != null) manager.invalidateDerivedState();
     }
 
     private void ensureRunning() {

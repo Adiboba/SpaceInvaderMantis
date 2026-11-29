@@ -5,6 +5,7 @@ import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.Random;
 
 public final class CardStatusTest {
@@ -16,7 +17,8 @@ public final class CardStatusTest {
         CardTestSupport.check(system.api().getStatus().getState()
                 == CardAPI.SystemStatus.State.INITIALIZED_IDLE, "initialized idle state is reported");
         system.startRun(CardAPI.ShipProfile.empty("test-ship", "Test Ship"));
-        system.api().grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
+        CardAPI api = system.api();
+        api.grantCard(CardCatalog.RAPID_FIRE_CIRCUIT);
         CardAPI.SystemStatus status = system.api().getStatus();
         CardTestSupport.check(status.isInitialized(), "running state remains initialized");
         CardTestSupport.check(status.isRunning(), "running state reports active run");
@@ -31,6 +33,13 @@ public final class CardStatusTest {
         CardAPI.RewardOffer offer = system.onLevelCompleted(3);
         CardTestSupport.check(offer != null && offer.size() == 2, "reward offer can be rendered");
         cardsystem.CardUI ui = new cardsystem.CardUI();
+        ui.loadAssets(new File("."));
+        int artworkLoaded = 0;
+        for (CardAPI.CardInfo card : api.getLibrary()) {
+            if (ui.hasArtwork(card.getId())) artworkLoaded++;
+        }
+        CardTestSupport.check(artworkLoaded == 14, "temporary PNG artwork is present for all 14 cards");
+        CardTestSupport.check(ui.getCachedArtworkCount() == 14, "all card artwork is cached after first lookup");
         java.util.List<java.awt.Rectangle> bounds = ui.drawRewardScreen(graphics, offer,
                 0, 0, 540, 720, 0);
         CardTestSupport.check(bounds.size() == 2, "reward UI creates two card hitboxes");

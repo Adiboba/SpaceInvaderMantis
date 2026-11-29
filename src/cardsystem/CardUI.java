@@ -275,6 +275,14 @@ public final class CardUI {
         g.fillRect(cx - unit / 2, cy - unit / 2, Math.max(2, unit), Math.max(2, unit));
     }
 
+    /** Returns whether the mapped icon exists and can be decoded. */
+    public boolean hasArtwork(String cardId) {
+        return cardId != null && loadIcon(cardId) != null;
+    }
+
+    /** Number of card icons currently cached, including missing-icon fallbacks. */
+    public int getCachedArtworkCount() { return iconCache.size(); }
+
     private BufferedImage loadIcon(String cardId) {
         if (iconCache.containsKey(cardId)) return iconCache.get(cardId);
         BufferedImage image = null;
