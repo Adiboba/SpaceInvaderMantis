@@ -2,7 +2,7 @@
 TITLE: type(epic): SCRUM-<n> subject      (50 characters max, no full stop)
   e.g. feat(optimization): SCRUM-8 skip game over on quit
   types: feat fix docs refactor test ci chore style
-  epics: optimization | visuals | sound | display | gacha
+  epics: optimization | visuals | sound | display | gacha | gameplay
   no epic -> leave out the brackets: docs: SCRUM-20 update PR template
   Full rules: CONTRIBUTING.md
 -->
