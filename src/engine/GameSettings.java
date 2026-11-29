@@ -141,7 +141,9 @@ public class GameSettings {
 	public final GameSettings withSpecialEnemies(final int weavers,
 			final int lancers) {
 		if (weavers < 0 || lancers < 0
-				|| weavers + lancers > this.formationWidth)
+				|| weavers + lancers > this.formationWidth
+				|| weavers + lancers + this.twoHitEnemyCount
+						>= this.formationWidth * this.formationHeight)
 			throw new IllegalArgumentException(
 					"Special enemies must fit in the bottom row");
 		this.weaverCount = weavers;

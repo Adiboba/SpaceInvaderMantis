@@ -6,6 +6,7 @@ import engine.GameSettings;
 import entity.Bullet;
 import entity.BulletPool;
 import entity.EnemyShip;
+import entity.EnemyShipFormation;
 
 /** Standalone checks for SCRUM-28: Weaver and Lancer enemies. */
 public final class EnemyTypeTest {
@@ -82,6 +83,23 @@ public final class EnemyTypeTest {
 		Thread.sleep(EnemyShip.LANCER_CHARGE_MILLIS + 100);
 		check(!pausedLancer.finishCharge(), "a paused charge must not fire early");
 		check(pausedLancer.isCharging(), "Lancer still glows after the pause");
+
+		// 7. Specials never steal an elite's spot: the elite count stays exact.
+		GameSettings mixed = new GameSettings(6, 3, 10, 1000, 4)
+				.withSpecialEnemies(2, 1);
+		boolean exact = true;
+		for (int attempt = 0; attempt < 50; attempt++) {
+			int elites = 0;
+			int specials = 0;
+			for (EnemyShip enemy : new EnemyShipFormation(mixed)) {
+				if (enemy.getHealth() == 2)
+					elites++;
+				if (enemy.isWeaver() || enemy.isLancer())
+					specials++;
+			}
+			exact &= elites == 4 && specials == 3;
+		}
+		check(exact, "every formation keeps 4 elites and 3 specials");
 
 		System.out.println("EnemyTypeTest: " + checks + " checks passed");
 	}

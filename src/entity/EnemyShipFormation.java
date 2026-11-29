@@ -172,8 +172,6 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 		for (int i = 0; i < this.nShipsWide * this.nShipsHigh; i++)
 			positions.add(i);
 		Collections.shuffle(positions);
-		Set<Integer> elitePositions = new HashSet<Integer>(
-				positions.subList(0, gameSettings.getTwoHitEnemyCount()));
 
 		// SCRUM-28: Weavers and Lancers take random columns of the bottom
 		// row, so they can shoot from the start of the level.
@@ -183,6 +181,14 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 		Collections.shuffle(specialColumns);
 		int weavers = gameSettings.getWeaverCount();
 		int lancers = gameSettings.getLancerCount();
+
+		// Elites never take a Weaver/Lancer spot, so a level always gets
+		// exactly its two-hit enemy count.
+		for (int slot = 0; slot < weavers + lancers; slot++)
+			positions.remove(Integer.valueOf((this.nShipsHigh - 1)
+					* this.nShipsWide + specialColumns.get(slot)));
+		Set<Integer> elitePositions = new HashSet<Integer>(
+				positions.subList(0, gameSettings.getTwoHitEnemyCount()));
 
 		for (List<EnemyShip> column : this.enemyShips) {
 			for (int i = 0; i < this.nShipsHigh; i++) {
