@@ -75,7 +75,8 @@ public final class BulletPool {
 		bullet.setPositionX(positionX - bullet.getWidth() / 2);
 		bullet.setPositionY(positionY);
 		bullet.setSpeed(speed);
-		bullet.setSpeedX(0);
+		bullet.setZigzag(0, 0); // also clears speedX
+		bullet.setColor(java.awt.Color.WHITE);
 		bullet.setSprite();
 	}
 

@@ -120,6 +120,12 @@ public final class DrawManager {
 		EnemyShipC1,
 		/** Third enemy ship - second form. */
 		EnemyShipC2,
+		/** Weaver enemy, zigzag bullets (SCRUM-28). */
+		EnemyShipD1,
+		EnemyShipD2,
+		/** Lancer enemy, charged lance (SCRUM-28). */
+		EnemyShipE1,
+		EnemyShipE2,
 		/** Bonus ship. */
 		EnemyShipSpecial,
 		/** Destroyed enemy ship. */
@@ -274,6 +280,12 @@ public final class DrawManager {
             //Title Screen
             spriteMap.put(SpriteType.Title, new boolean[96][40]);
             spriteMap.put(SpriteType.TAlien, new boolean[96][40]);
+
+			// New enemies (Mantis, SCRUM-28)
+			spriteMap.put(SpriteType.EnemyShipD1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipD2, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE2, new boolean[12][8]);
 
 			fileManager.loadSprite(spriteMap);
 			logger.info("Finished loading the sprites.");

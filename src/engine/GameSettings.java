@@ -20,6 +20,10 @@ public class GameSettings {
 	private int twoHitEnemyCount;
 	/** Whether the whole formation moves diagonally (Team A1). */
 	private boolean diagonalMovement;
+	/** Weaver enemies (zigzag bullets) in the bottom row (SCRUM-28). */
+	private int weaverCount;
+	/** Lancer enemies (charged lance) in the bottom row (SCRUM-28). */
+	private int lancerCount;
 
 	/**
 	 * Constructor.
@@ -122,6 +126,37 @@ public class GameSettings {
 	 */
 	public final boolean isDiagonalMovement() {
 		return diagonalMovement;
+	}
+
+	/**
+	 * Adds Weaver and Lancer enemies to this level (SCRUM-28). They replace
+	 * ordinary enemies in the bottom row, so together they must fit in it.
+	 *
+	 * @param weavers
+	 *            Number of Weavers (zigzag bullets).
+	 * @param lancers
+	 *            Number of Lancers (charged lance).
+	 * @return These settings, so the call can follow the constructor.
+	 */
+	public final GameSettings withSpecialEnemies(final int weavers,
+			final int lancers) {
+		if (weavers < 0 || lancers < 0
+				|| weavers + lancers > this.formationWidth)
+			throw new IllegalArgumentException(
+					"Special enemies must fit in the bottom row");
+		this.weaverCount = weavers;
+		this.lancerCount = lancers;
+		return this;
+	}
+
+	/** @return Number of Weaver enemies in the bottom row. */
+	public final int getWeaverCount() {
+		return this.weaverCount;
+	}
+
+	/** @return Number of Lancer enemies in the bottom row. */
+	public final int getLancerCount() {
+		return this.lancerCount;
 	}
 
 }

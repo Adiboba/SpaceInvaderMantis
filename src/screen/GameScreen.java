@@ -979,6 +979,8 @@ public class GameScreen extends Screen {
 			}
 			if (this.midBoss instanceof FinalBoss)
 				((FinalBoss) this.midBoss).resumeAfterPause(pausedMilliseconds);
+			if (this.enemyShipFormation != null) // Lancer charge (SCRUM-28)
+				this.enemyShipFormation.resumeAfterPause(pausedMilliseconds);
 		}
 		this.paused = false;
 		this.pauseStartedAt = 0;
