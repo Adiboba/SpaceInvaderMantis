@@ -24,6 +24,8 @@ public class GameSettings {
 	private int weaverCount;
 	/** Lancer enemies (charged lance) in the bottom row (SCRUM-28). */
 	private int lancerCount;
+	/** Whether the ship may also move up and down (SCRUM-92). */
+	private boolean verticalMovement;
 
 	/**
 	 * Constructor.
@@ -149,6 +151,22 @@ public class GameSettings {
 		this.weaverCount = weavers;
 		this.lancerCount = lancers;
 		return this;
+	}
+
+	/**
+	 * Lets the ship move up and down inside the bottom zone on this level
+	 * (SCRUM-92).
+	 *
+	 * @return These settings, so the call can follow the constructor.
+	 */
+	public final GameSettings withVerticalMovement() {
+		this.verticalMovement = true;
+		return this;
+	}
+
+	/** @return Whether the ship may also move up and down. */
+	public final boolean isVerticalMovement() {
+		return this.verticalMovement;
 	}
 
 	/** @return Number of Weaver enemies in the bottom row. */
