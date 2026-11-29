@@ -14,6 +14,7 @@ import screen.AchievementsScreen;
 import screen.CashOutScreen;
 import screen.GachaScreen;
 import screen.GameScreen;
+import screen.GearScreen;
 import screen.HighScoreScreen;
 import screen.MenuItem;
 import screen.ScoreScreen;
@@ -296,6 +297,14 @@ public final class Core {
 						+ " gacha screen at " + FPS + " fps.");
 				returnCode = frame.setScreen(currentScreen);
 				LOGGER.info("Closing gacha screen.");
+				break;
+			case 10:
+				// Gear page, opened from Customize (SCRUM-83).
+				currentScreen = new GearScreen(width, height, FPS);
+				LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+						+ " gear screen at " + FPS + " fps.");
+				returnCode = frame.setScreen(currentScreen);
+				LOGGER.info("Closing gear screen.");
 				break;
 			default:
 				// No screen for this code yet - back to the menu instead of
