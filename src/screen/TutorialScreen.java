@@ -21,7 +21,8 @@ public final class TutorialScreen extends Screen {
     private Ship ship;
     private EnemyShip enemy;
     private final Set<Bullet> bullets = new HashSet<Bullet>();
-    private boolean enterWasDown;
+    /** Whether SPACE was down last frame, so only a fresh press starts Stage 1 (SCRUM-58). */
+    private boolean startWasDown;
     private boolean skipWasDown;
 
     public TutorialScreen(final int width, final int height, final int fps) {
@@ -34,7 +35,7 @@ public final class TutorialScreen extends Screen {
         step = Step.MOVE;
         enemy = null;
         returnCode = 1;
-        enterWasDown = inputManager.isKeyDown(KeyEvent.VK_ENTER);
+        startWasDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
         skipWasDown = inputManager.isKeyDown(KeyEvent.VK_S);
         inputDelay.reset();
     }
@@ -52,7 +53,7 @@ public final class TutorialScreen extends Screen {
 
     @Override
     protected void update() {
-        boolean enterDown = inputManager.isKeyDown(KeyEvent.VK_ENTER);
+        boolean startDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
         boolean skipDown = inputManager.isKeyDown(KeyEvent.VK_S);
         if (inputManager.isKeyDown(KeyEvent.VK_ESCAPE)) {
             returnCode = 1;
@@ -69,8 +70,9 @@ public final class TutorialScreen extends Screen {
         skipWasDown = skipDown;
         if (inputDelay.checkFinished()) {
             if (step == Step.COMPLETE) {
-                // Require a fresh press so a held key cannot skip the message.
-                if (enterDown && !enterWasDown) {
+                // Require a fresh press: SPACE is also the fire key, so the shot that
+                // finished the practice must be released before it can start Stage 1.
+                if (startDown && !startWasDown) {
                     returnCode = 2;
                     isRunning = false;
                 }
@@ -78,7 +80,7 @@ public final class TutorialScreen extends Screen {
                 updatePractice();
             }
         }
-        enterWasDown = enterDown;
+        startWasDown = startDown;
         draw();
     }
 
@@ -169,7 +171,7 @@ public final class TutorialScreen extends Screen {
             drawManager.drawCenteredRegularString(this,
                     "await in later stages.", 265);
             drawManager.drawCenteredRegularString(this,
-                    "Press ENTER to start Stage 1", 330);
+                    "Press SPACE to start Stage 1", 330);
         } else {
             drawManager.drawCenteredRegularString(this,
                     "Clear the wave to finish.", 230);
