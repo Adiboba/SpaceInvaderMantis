@@ -453,6 +453,8 @@ public class GameScreen extends Screen {
 		this.quitConfirmYes = false;
 		this.waitForSpaceRelease = false;
 		this.countdownPaused = false;
+		// SCRUM-57: a click outside the window while in a menu must not pause the new level.
+		inputManager.consumeFocusLost();
 
 		// Item System (Team CS): level 1 starts a new run, later levels keep
 		// it, and so does Continue (SCRUM-18).
@@ -836,23 +838,16 @@ public class GameScreen extends Screen {
 
 	/** Returns whether this frame was handled by the pause menu. */
 	private boolean handlePauseInput() {
-		if (inputManager.isKeyDown(
+		// SCRUM-57: clicking outside the window or alt-tabbing during a level opens
+		// the pause menu. It never resumes on its own; the player picks Resume.
+		boolean focusLost = inputManager.consumeFocusLost();
+		if (focusLost && !this.paused && !this.levelFinished) {
+			togglePause();
+			this.logger.info("Game paused: window lost focus");
+		} else if (inputManager.isKeyDown(
 				this.keyBindings.getKey(KeyBindings.Action.PAUSE))
 				&& this.pauseKeyCooldown.checkFinished()) {
-			if (this.paused)
-				resumeGameplay();
-			else {
-				this.paused = true;
-				this.pauseStartedAt = System.currentTimeMillis();
-				this.countdownPaused = !this.inputDelay.checkFinished();
-				this.pauseSpaceReleased = !inputManager.isKeyDown(KeyEvent.VK_SPACE);
-			}
-			this.pauseKeyCooldown.reset();
-			// Ghost Trail starts fresh after a pause. AUTHORED BY: VFX TEAM (Effection)
-			if (this.ghostTrail != null)
-				this.ghostTrail.clear();
-			this.pauseSelection = PauseOption.RESUME;
-			this.quitConfirmOpen = false;
+			togglePause();
 			this.logger.info(this.paused ? "Game paused" : "Game resumed");
 		}
 		if (this.paused) {
@@ -860,6 +855,24 @@ public class GameScreen extends Screen {
 			return true;
 		}
 		return false;
+	}
+
+	/** Opens the pause menu, or closes it and resumes when it is already open. */
+	private void togglePause() {
+		if (this.paused)
+			resumeGameplay();
+		else {
+			this.paused = true;
+			this.pauseStartedAt = System.currentTimeMillis();
+			this.countdownPaused = !this.inputDelay.checkFinished();
+			this.pauseSpaceReleased = !inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		}
+		this.pauseKeyCooldown.reset();
+		// Ghost Trail starts fresh after a pause. AUTHORED BY: VFX TEAM (Effection)
+		if (this.ghostTrail != null)
+			this.ghostTrail.clear();
+		this.pauseSelection = PauseOption.RESUME;
+		this.quitConfirmOpen = false;
 	}
 
 	/**
