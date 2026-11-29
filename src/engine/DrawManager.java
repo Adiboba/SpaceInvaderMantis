@@ -524,6 +524,22 @@ public final class DrawManager {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
 	}
 
+	/** Draws a Debris Field block, with cracks once a rock is hit (SCRUM-91). */
+	public void drawBlock(final entity.Block block) {
+		int x = block.getPositionX();
+		int y = block.getPositionY();
+		int size = block.getWidth();
+		backBufferGraphics.setColor(block.getColor());
+		backBufferGraphics.fillRect(x, y, size, size);
+		backBufferGraphics.setColor(Color.BLACK);
+		if (block.getHitsLeft() < entity.Block.ROCK_HITS
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + 4, y + 3, x + size - 6, y + size - 4);
+		if (block.getHitsLeft() == 1
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + size - 5, y + 4, x + 6, y + size - 3);
+	}
+
 	/** Draws a meteor diamond. AUTHORED BY: VFX TEAM (Effection) */
 	public void drawDiamondDrop(final DiamondDrop drop) {
 		MeteorManager.drawDiamond(backBufferGraphics, drop, fontRegular);
