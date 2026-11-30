@@ -18,14 +18,15 @@ import engine.GameSettings;
  * with colour pixel art.
  *
  * Attacks:
- * - a chin laser every 3 to 5 seconds, straight down, after a blinking
+ * - a chin laser every 2 to 3 seconds, straight down, after a blinking
  *   warning line so the player can step aside;
  * - homing missiles from the pylon ports now and then, slower than normal
  *   bullets, that steer toward the player until they pass the ship's height;
  * - single shots from the pylons in between.
  *
  * Below half health it overloads into phase 2: the reactor turns red, the
- * eyes go white-hot, the laser splits into a fan of three beams, missiles
+ * eyes go white-hot, the laser splits into a fan of three beams that comes
+ * every 1.5 to 2.3 seconds, missiles
  * come more often, it moves faster and freeze no longer slows it.
  */
 public class Dreadnought extends Entity implements Boss {
@@ -56,9 +57,11 @@ public class Dreadnought extends Entity implements Boss {
 	private static final double SPEED = 1.6;
 	private static final double SPEED_PHASE_TWO = 2.6;
 
-	/** Laser: wait between lasers (3 to 5 s), warning and beam time. */
-	static final int LASER_INTERVAL = 4000;
-	static final int LASER_VARIANCE = 1000;
+	/** Laser: wait between lasers (2 to 3 s; 1.5 to 2.3 s in phase 2), warning and beam time. */
+	static final int LASER_INTERVAL = 2500;
+	static final int LASER_VARIANCE = 500;
+	static final int LASER_INTERVAL_PHASE_TWO = 1900;
+	static final int LASER_VARIANCE_PHASE_TWO = 400;
 	static final int LASER_WARNING_TIME = 900;
 	static final int LASER_FIRE_TIME = 550;
 	/** Half the width of the deadly part of a beam. */
@@ -75,9 +78,9 @@ public class Dreadnought extends Entity implements Boss {
 	private static final int MAX_MISSILES = 2;
 	private static final int MAX_MISSILES_PHASE_TWO = 3;
 	/** Missile fall speed; normal enemy bullets move 5 pixels per frame. */
-	static final double MISSILE_SPEED = 3.4;
-	private static final double MISSILE_TURN = 0.16;
-	private static final double MISSILE_MAX_SIDE_SPEED = 2.2;
+	static final double MISSILE_SPEED = 4.5;
+	private static final double MISSILE_TURN = 0.24;
+	private static final double MISSILE_MAX_SIDE_SPEED = 3.0;
 	/** Missiles stop steering this far above the player, so they can be dodged. */
 	private static final int MISSILE_LOCK_DISTANCE = 40;
 	private static final int MISSILE_WIDTH = 8;
@@ -120,7 +123,7 @@ public class Dreadnought extends Entity implements Boss {
 	private boolean hasTarget = false;
 
 	private Laser laser = Laser.IDLE;
-	private final Cooldown laserCooldown =
+	private Cooldown laserCooldown =
 			Core.getVariableCooldown(LASER_INTERVAL, LASER_VARIANCE);
 	private final Cooldown laserStepCooldown = Core.getCooldown(LASER_WARNING_TIME);
 	private final Cooldown transitionCooldown = Core.getCooldown(TRANSITION_TIME);
@@ -422,7 +425,9 @@ public class Dreadnought extends Entity implements Boss {
 		this.missileCooldown = Core.getVariableCooldown(
 				MISSILE_INTERVAL_PHASE_TWO, MISSILE_VARIANCE_PHASE_TWO);
 		this.missileCooldown.reset();
-		// A short breather before the first fan.
+		// Lasers come faster; the full wait first is a short breather before the first fan.
+		this.laserCooldown = Core.getVariableCooldown(
+				LASER_INTERVAL_PHASE_TWO, LASER_VARIANCE_PHASE_TWO);
 		this.laserCooldown.reset();
 	}
 

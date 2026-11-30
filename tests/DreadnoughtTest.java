@@ -118,12 +118,13 @@ public final class DreadnoughtTest {
 		check(laser(boss).equals("IDLE"), "the beam ends on its timer");
 		check(!boss.hitsPlayer(under), "no hit after the beam ends");
 
-		// 4. The wait between lasers is 3 to 5 seconds.
-		check(constant("LASER_INTERVAL").getInt(null)
-				- constant("LASER_VARIANCE").getInt(null) == 3000
-				&& constant("LASER_INTERVAL").getInt(null)
-				+ constant("LASER_VARIANCE").getInt(null) == 5000,
-				"lasers come every 3 to 5 seconds");
+		// 4. The wait between lasers is 2 to 3 seconds, 1.5 to 2.3 in phase 2.
+		check(constant("LASER_INTERVAL").getInt(null) - constant("LASER_VARIANCE").getInt(null) == 2000
+				&& constant("LASER_INTERVAL").getInt(null) + constant("LASER_VARIANCE").getInt(null) == 3000,
+				"lasers come every 2 to 3 seconds");
+		check(constant("LASER_INTERVAL_PHASE_TWO").getInt(null)
+				+ constant("LASER_VARIANCE_PHASE_TWO").getInt(null) < 2000 + 500,
+				"phase 2 lasers come faster");
 
 		// 5. Missiles are slower than bullets, home in, then stop steering.
 		Dreadnought shooter = boss();
