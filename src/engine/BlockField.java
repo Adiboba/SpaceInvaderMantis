@@ -38,7 +38,7 @@ public final class BlockField {
 	/**
 	 * Fixed layouts per level, lower row first: R = rock, M = mirror,
 	 * V = volatile, . = empty. Fixed (not random) so no level is unwinnable.
-	 * Levels 1-3 and the boss levels 5 and 10 have no blocks.
+	 * Levels 1-3 and the boss levels 5, 10 and 25 have no blocks.
 	 * Levels 11-20 (SCRUM-92) mix all three types.
 	 */
 	private static final String[][] LAYOUTS = {
@@ -59,7 +59,12 @@ public final class BlockField {
 			{ "M.R.V.R.M", "R..V.V..R" }, // level 17
 			{ "RVR.M.RVR" }, // level 18
 			{ "R.V.M.V.R", "M.R.R.R.M" }, // level 19
-			{ "R.R.V.R.R", ".M.....M." } // level 20
+			{ "R.R.V.R.R", ".M.....M." }, // level 20
+			{ "M.V.R.V.M", ".R.....R." }, // level 21
+			{ "RV.M.M.VR", "..R...R.." }, // level 22
+			{ "M.RVRVR.M", "R...M...R" }, // level 23
+			{ "RVM.R.MVR", ".M.V.V.M." }, // level 24
+			{} // level 25 (boss: nothing stops its laser anyway)
 	};
 
 	private final List<Block> blocks = new ArrayList<Block>();
