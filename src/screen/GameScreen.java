@@ -47,6 +47,7 @@ import entity.EnemyShip;
 import entity.Boss;
 import entity.MidBoss;
 import entity.FinalBoss;
+import entity.Dreadnought;
 import entity.EnemyShipFormation;
 import entity.Entity;
 import entity.Particle;
@@ -1040,8 +1041,8 @@ public class GameScreen extends Screen {
 				if (this.warpIn != null)
 					this.warpIn.delayBy(pausedMilliseconds);
 			}
-			if (this.midBoss instanceof FinalBoss)
-				((FinalBoss) this.midBoss).resumeAfterPause(pausedMilliseconds);
+			if (this.midBoss != null)
+				this.midBoss.resumeAfterPause(pausedMilliseconds);
 			if (this.enemyShipFormation != null) // Lancer charge (SCRUM-28)
 				this.enemyShipFormation.resumeAfterPause(pausedMilliseconds);
 		}
@@ -1068,6 +1069,8 @@ public class GameScreen extends Screen {
 			return new FinalBoss(this.width / 2 - 24, 60,
 					DrawManager.SpriteType.FinalBoss1,
 					FinalBoss.REVIVE_BOSS_HP, true);
+		case 25:
+			return new Dreadnought(this.width / 2, this.width);
 		default:
 			return new FinalBoss(this.width / 2 - 24, 60,
 					DrawManager.SpriteType.FinalBoss1);
@@ -1161,7 +1164,8 @@ public class GameScreen extends Screen {
 						this.enemyShipSpecial.getPositionY());
 
 			if (this.midBoss != null) {
-				if (this.midBoss.isVisible())
+				if (this.midBoss.isVisible()
+						&& !this.midBoss.drawSelf(drawManager))
 					drawManager.drawEntity((Entity) this.midBoss,
 							this.midBoss.getPositionX(), this.midBoss.getPositionY());
 				this.midBoss.drawWarnings(drawManager);
@@ -1347,19 +1351,7 @@ public class GameScreen extends Screen {
 			if (bullet.getSpeed() > 0) {
 				if (checkCollision(bullet, this.ship) && !this.levelFinished) {
 					recyclable.add(bullet);
-					if (!this.ship.isDestroyed()
-							&& !this.items.tryBlockHit() // Shield item (Team CS)
-							&& !tryBlockWithSetShield()) { // Set A shield (SCRUM-84)
-						this.ship.destroy();
-						if (this.slashChant != null) // a hit breaks the Set B chant (SCRUM-84)
-							this.slashChant.cancel();
-						this.lives--;
-                        PlayerSounds.playHit(this.lives); // <-- Ajout du son
-						this.tookDamage = true; // Survivor tiers (Mantis)
-						GameEvents.emit(GameEvents.Type.PLAYER_HIT, this.lives); // AUTHORED BY: VFX TEAM (Effection)
-						this.logger.info("Hit on player ship, " + this.lives
-								+ " lives remaining.");
-					}
+					hitPlayer();
 				}
 			} else {
 				if (this.midBoss != null) {
@@ -1421,6 +1413,30 @@ public class GameScreen extends Screen {
 		this.bullets.removeAll(recyclable);
 		BulletPool.recycle(recyclable);
 		this.debris.releaseShrapnel(this.bullets); // Debris Field (SCRUM-91)
+		// Lasers and missiles of the level 25 boss hit like bullets.
+		if (this.midBoss != null && !this.levelFinished
+				&& this.midBoss.hitsPlayer(this.ship))
+			hitPlayer();
+	}
+
+	/**
+	 * Takes a life from the player for an enemy hit, unless the ship is
+	 * already exploding or a shield blocks the hit.
+	 */
+	private void hitPlayer() {
+		if (this.ship.isDestroyed()
+				|| this.items.tryBlockHit() // Shield item (Team CS)
+				|| tryBlockWithSetShield()) // Set A shield (SCRUM-84)
+			return;
+		this.ship.destroy();
+		if (this.slashChant != null) // a hit breaks the Set B chant (SCRUM-84)
+			this.slashChant.cancel();
+		this.lives--;
+		PlayerSounds.playHit(this.lives);
+		this.tookDamage = true; // Survivor tiers (Mantis)
+		GameEvents.emit(GameEvents.Type.PLAYER_HIT, this.lives); // AUTHORED BY: VFX TEAM (Effection)
+		this.logger.info("Hit on player ship, " + this.lives
+				+ " lives remaining.");
 	}
 
 	/**

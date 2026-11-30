@@ -2262,6 +2262,43 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Draws a colour image scaled to the given size. Scaling is
+	 * nearest-neighbour, so pixel art stays crisp (level 25 boss).
+	 *
+	 * @param image     Image to draw.
+	 * @param positionX Horizontal position of the left edge.
+	 * @param positionY Vertical position of the top edge.
+	 * @param width     Drawn width.
+	 * @param height    Drawn height.
+	 */
+	public void drawImage(final BufferedImage image, final int positionX,
+						  final int positionY, final int width, final int height) {
+		backBufferGraphics.drawImage(image, positionX, positionY, width,
+				height, null);
+	}
+
+	/**
+	 * Draws a thick straight beam with flat ends, e.g. a boss laser.
+	 *
+	 * @param x0        Start x.
+	 * @param y0        Start y.
+	 * @param x1        End x.
+	 * @param y1        End y.
+	 * @param thickness Beam width in pixels.
+	 * @param color     Beam colour; may be see-through.
+	 */
+	public void drawBeam(final int x0, final int y0, final int x1,
+						 final int y1, final float thickness, final Color color) {
+		Graphics2D g2d = (Graphics2D) backBufferGraphics;
+		java.awt.Stroke previous = g2d.getStroke();
+		g2d.setColor(color);
+		g2d.setStroke(new java.awt.BasicStroke(thickness,
+				java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_MITER));
+		g2d.drawLine(x0, y0, x1, y1);
+		g2d.setStroke(previous);
+	}
+
+	/**
 	 * Measures text in the regular font, for centring and right-aligning.
 	 *
 	 * @param string Text to measure.
