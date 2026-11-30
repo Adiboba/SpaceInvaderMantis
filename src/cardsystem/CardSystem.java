@@ -79,7 +79,7 @@ public final class CardSystem {
                 running && manager.getShipProfile() != null ? manager.getShipProfile().getId() : null);
     }
 
-    /** Returns a reward offer on completed levels 3, 6, 9, ...; otherwise null. */
+    /** Returns a reward offer on completed levels 2, 4, 6, ...; otherwise null. */
     public synchronized CardAPI.RewardOffer onLevelCompleted(int completedLevel) {
         ensureRunning();
         List<String> ids = rewardSystem.onLevelCompleted(completedLevel, manager);

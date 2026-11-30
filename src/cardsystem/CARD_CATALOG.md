@@ -30,7 +30,7 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 
 ## Reward schedule and rarity
 
-- Rewards occur at completed levels 3, 6, 9, 12, ...
+- Rewards occur at completed levels 2, 4, 6, 8, ...
 - Each reward contains two different choices; select one.
 - Each choice rolls: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
 - Secret chances are checked separately before standard rarity selection.

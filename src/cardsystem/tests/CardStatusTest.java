@@ -30,7 +30,7 @@ public final class CardStatusTest {
 
         BufferedImage canvas = new BufferedImage(540, 720, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
-        CardAPI.RewardOffer offer = system.onLevelCompleted(3);
+        CardAPI.RewardOffer offer = api.onLevelCompleted(2);
         CardTestSupport.check(offer != null && offer.size() == 2, "reward offer can be rendered");
         cardsystem.CardUI ui = new cardsystem.CardUI();
         ui.loadAssets(new File("."));

@@ -12,7 +12,7 @@ Call `CardIntegration.synchronize(api, host)` after card/loadout changes, ship c
 
 ## Reward
 
-Call `cards.onLevelCompleted(completedLevel)` after level completion. At levels 3, 6, 9, 12, ... it returns two choices. Render with `CardUI`, then call `api.chooseReward(choiceIndex)` once.
+Call `cards.onLevelCompleted(completedLevel)` after level completion. At levels 2, 4, 6, 8, ... it returns two choices. Render with `CardUI`, then call `api.chooseReward(choiceIndex)` once.
 
 ## Ricochet Rounds
 
@@ -64,3 +64,14 @@ The Card System handles mechanics and returns data/actions. The host still appli
 - `api.getEffectiveAttributes()` for one combined map containing host base attributes plus namespaced `card.*` modifiers.
 
 Call these after card/loadout/ship changes or read them normally; the manager invalidates its cache when state changes. The host must apply the returned values to game objects.
+
+
+## Current host integration (Phase 2)
+
+The host application now owns one `CardSystem` instance in `engine.Core`. It is initialized once, started for a new run, retained when the in-memory SavedRun is continued, and ended when the run finishes, is cashed out, or is lost.
+
+After a successfully cleared level, Core calls `CardAPI.onLevelCompleted(completedLevel)`. Rewards occur on completed levels 2, 4, 6, ... . The final campaign level does not open a reward because no later stage remains in the current 20-level campaign. Each offer contains two choices; the selected card is auto-equipped if a loadout slot is available.
+
+`screen.CardSystemScreen` renders the reward choice and the collection/loadout manager. The between-level `CashOutScreen` shows an eight-slot loadout preview and opens card management with the C key or the CARDS button. The screen returns to the same cash-out decision afterward.
+
+Host files touched in this phase: `engine/Core.java`, `engine/DrawManager.java`, `screen/CashOutScreen.java`, plus the new `screen/CardSystemScreen.java`. No gameplay stat, projectile, item-duration, ally, or laser effects are applied to live gameplay in this phase; those remain a later integration milestone.

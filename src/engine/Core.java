@@ -9,9 +9,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import entity.Ship;
+import cardsystem.CardAPI;
+import cardsystem.CardSystem;
 import item.ItemSystem;
 import screen.AchievementsScreen;
 import screen.CashOutScreen;
+import screen.CardSystemScreen;
 import screen.GachaScreen;
 import screen.GameScreen;
 import screen.GearScreen;
@@ -64,6 +67,8 @@ public final class Core {
 	private static ConsoleHandler consoleHandler;
 	/** Persistent achievement progress manager. */
 	private static AchievementManager achievementManager;
+	/** Run-scoped card progression; intentionally retained while a SavedRun can be continued. */
+	private static final CardSystem cardSystem = new CardSystem();
 
 
 	/**
@@ -97,6 +102,7 @@ public final class Core {
 		int height = frame.getHeight();
 
 		gameSettings = new ArrayList<GameSettings>(LevelTable.all());
+		cardSystem.initialize();
 		
 		GameState gameState;
 		int startLevel = Integer.getInteger("game.startLevel", 1);
@@ -128,12 +134,16 @@ public final class Core {
 						break;
 					}
 					gameState = saved;
-					// The quit level restarts with the run's items.
+					// The quit level restarts with the run's items and cards.
 					ItemSystem.keepCurrentRun();
+					if (!cardSystem.isRunning())
+						startCardRun();
 				} else {
 					// A new run replaces the saved one; the title screen
 					// asked first.
 					SavedRun.clear();
+					if (cardSystem.isRunning())
+						cardSystem.endRun();
 					// Practice first; ESC returns to the menu without
 					// starting a run.
 					if (startLevel == 1) {
@@ -143,6 +153,7 @@ public final class Core {
 							break;
 						}
 					}
+					startCardRun();
 				}
 				// Game & score.
 				boolean restartingQuitLevel = continuing;
@@ -171,11 +182,29 @@ public final class Core {
                         if (quitState.getLivesRemaining() > 0) {
                             SavedRun.save(quitState);
                             TitleScreen.selectNextTime(MenuItem.CONTINUE);
+                        } else if (cardSystem.isRunning()) {
+                            cardSystem.endRun();
                         }
                         returnCode = 1;
                         break;
                     }
-					gameState = ((GameScreen) currentScreen).getGameState();
+					GameState levelResult = ((GameScreen) currentScreen).getGameState();
+					boolean levelCleared = levelResult.getLevelsCompletedRun()
+							> gameState.getLevelsCompletedRun();
+					int completedLevel = levelResult.getLevel();
+					gameState = levelResult;
+
+					// Award cards only after a successful clear and only when another
+					// stage remains in which the selected card can be used.
+					if (levelCleared && completedLevel < NUM_LEVELS && cardSystem.isRunning()) {
+						CardAPI.RewardOffer offer = cardSystem.api().onLevelCompleted(completedLevel);
+						if (offer != null) {
+							currentScreen = new CardSystemScreen(width, height, FPS, cardSystem.api(), offer);
+							LOGGER.info("Starting card reward after level " + completedLevel + ".");
+							frame.setScreen(currentScreen);
+							LOGGER.info("Closing card reward screen.");
+						}
+					}
 
 					gameState = new GameState(gameState.getLevel() + 1,
 							gameState.getScore(),
@@ -192,6 +221,8 @@ public final class Core {
 						&& gameState.getLevel() <= NUM_LEVELS);
                 if (returnCode == 1)
                     break;
+				if (cardSystem.isRunning())
+					cardSystem.endRun();
 
 				gameState = settlePendingDiamonds(gameState);
 
@@ -300,13 +331,19 @@ public final class Core {
 		if (!canContinue || gameState.getPendingDiamonds() <= 0)
 			return gameState;
 
-		CashOutScreen cashOutScreen = new CashOutScreen(width, height, FPS,
-				gameState);
-		currentScreen = cashOutScreen;
-		LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
-				+ " cash-out screen at " + FPS + " fps.");
-		frame.setScreen(currentScreen);
-		LOGGER.info("Closing cash-out screen.");
+		CashOutScreen cashOutScreen;
+		do {
+			cashOutScreen = new CashOutScreen(width, height, FPS, gameState);
+			currentScreen = cashOutScreen;
+			LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+					+ " cash-out screen at " + FPS + " fps.");
+			frame.setScreen(currentScreen);
+			LOGGER.info("Closing cash-out screen.");
+			if (cashOutScreen.didOpenCards()) {
+				currentScreen = new CardSystemScreen(width, height, FPS, cardSystem.api());
+				frame.setScreen(currentScreen);
+			}
+		} while (cashOutScreen.didOpenCards());
 
 		if (!cashOutScreen.didCashOut())
 			return gameState;
@@ -340,6 +377,35 @@ public final class Core {
 				gameState.getLivesRemaining(), gameState.getBulletsShot(),
 				gameState.getShipsDestroyed(), 0,
 				gameState.getLevelsCompletedRun(), gameState.getCoinsCollected());
+	}
+
+	/** Starts a fresh run-scoped Card System using the currently selected ship. */
+	private static void startCardRun() {
+		if (!cardSystem.isInitialized())
+			cardSystem.initialize();
+		if (cardSystem.isRunning())
+			cardSystem.endRun();
+		Ship.ShipType type = getSelectedShipType();
+		String name = type.name().toLowerCase().replace('_', ' ');
+		name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+		CardAPI.ShipProfile profile = CardIntegrationProfile.create(type, getShipId(type), name);
+		cardSystem.startRun(profile);
+	}
+
+	/** Exposes the application-owned Card System to between-level screens. */
+	public static CardSystem getCardSystem() {
+		return cardSystem;
+	}
+
+	/**
+	 * Keeps ship-profile construction at the host boundary without making the
+	 * standalone Card System import entity.Ship.
+	 */
+	private static final class CardIntegrationProfile {
+		private static CardAPI.ShipProfile create(Ship.ShipType type, String id, String name) {
+			return cardsystem.CardIntegration.createShipProfile(id, name, type.getSpeed(),
+					1000.0 / type.getShootingInterval(), type.getBulletsPerShot());
+		}
 	}
 
 	/**

@@ -9,7 +9,7 @@ A run-based, game-independent card subsystem for Mantis Space Invaders. This fol
 - A ninth unique card stays in the collection, unequipped and inactive.
 - Duplicate stackable cards increase the existing stack and still use one slot.
 - Only equipped cards provide effects; unequipped cards remain inactive.
-- Reward milestones are every 3 completed levels: 3, 6, 9, 12, ...
+- Reward milestones are every 2 completed levels: 2, 4, 6, 8, ...
 - Every reward presents exactly 2 different card choices; the player selects 1.
 - Standard rarity weights per choice: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
 - Secret cards are checked separately and only enter the draw when required Luck Blessings stacks are equipped.
@@ -118,3 +118,10 @@ The scripts compile with Java 8 source/target compatibility and run six independ
 ## Integration boundary
 
 The module compiles and tests without the main game. `CardIntegration.Host` provides optional callback helpers for applying modifiers, restoring health, handling allied actions, firing a beam, redirecting projectiles, spawning a spread-shot pattern and changing levels. The host remains responsible for translating those returned values/actions into the game's actual entities and rendering. See `INTEGRATION.md`.
+
+
+## Host progression screen
+
+The current game integration triggers a two-card reward after successful clears at levels 2, 4, 6, ... (the final Level 20 reward is suppressed because the current campaign ends there). The player selects one card, which auto-equips when a slot is available. At the between-level cash-out screen, the current eight-slot loadout is previewed and C / the CARDS button opens the collection and loadout manager.
+
+This progression/UI integration does not yet apply the card's combat modifiers to the live ship, projectiles, item effects, score, health, or enemies.

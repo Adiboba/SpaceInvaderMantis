@@ -390,6 +390,19 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Returns the active off-screen graphics context for a custom screen renderer.
+	 * Call only after initDrawing() and before completeDrawing(). The caller must
+	 * not dispose this shared context.
+	 *
+	 * @return Current back-buffer graphics context.
+	 */
+	public Graphics2D getBackBufferGraphics2D() {
+		if (backBufferGraphics == null)
+			throw new IllegalStateException("Drawing has not been initialized");
+		return (Graphics2D) backBufferGraphics;
+	}
+
+	/**
 	 * AUTHORED BY: VFX TEAM (Effection)
 	 *
 	 * Moves everything drawn after this call by the given offset.

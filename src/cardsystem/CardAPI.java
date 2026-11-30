@@ -28,6 +28,8 @@ public final class CardAPI {
     public int getTotalCardCopies() { return system.getTotalCardCopies(); }
     public int getLuckLevel() { return system.getLuckLevel(); }
     public RewardOffer getPendingReward() { return system.getPendingReward(); }
+    /** Called by the host after a level is successfully cleared. */
+    public RewardOffer onLevelCompleted(int completedLevel) { return system.onLevelCompleted(completedLevel); }
     public EffectSnapshot getActiveEffects() { return system.getActiveEffects(); }
     public Map<String, Double> getEffectiveBaseStats() { return system.getEffectiveBaseStats(); }
     /** Returns host base stats plus namespaced card.* buff/attribute values. */
