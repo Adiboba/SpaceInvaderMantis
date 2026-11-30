@@ -1,6 +1,8 @@
 package engine;
 
 import java.awt.Insets;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 import javax.swing.JFrame;
 
@@ -47,6 +49,14 @@ public class Frame extends JFrame {
 
 		getContentPane().addMouseMotionListener(Core.getInputManager());
 		getContentPane().addMouseListener(Core.getInputManager());
+
+		// SCRUM-57: clicking outside or alt-tabbing tells the game, so a level can pause.
+		addWindowFocusListener(new WindowAdapter() {
+			@Override
+			public void windowLostFocus(final WindowEvent e) {
+				Core.getInputManager().windowFocusLost();
+			}
+		});
 
 	}
 	/**
