@@ -32,7 +32,7 @@ import engine.GameSettings;
 public class Dreadnought extends Entity implements Boss {
 
 	/** Health points of the whole fight. */
-	public static final int MAX_HP = 16;
+	public static final int MAX_HP = 60;
 	/** Phase 2 starts at or below this much health. */
 	public static final int PHASE_TWO_HP = MAX_HP / 2;
 	/** Points for each hit and for the kill. */
