@@ -2,7 +2,10 @@ package screen;
 
 
 import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -13,6 +16,8 @@ import java.util.LinkedList;
 import java.util.Queue;
 import java.util.Set;
 
+import cardsystem.CardAPI;
+import cardsystem.CardUI;
 import engine.soundEngine.Sound;
 import engine.soundEngine.SoundManager;
 import engine.soundEngine.MenuSounds;
@@ -134,6 +139,8 @@ public class GameScreen extends Screen {
 	private enum PauseOption {
 		/** Closes the pause menu and continues the level. */
 		RESUME("Resume"),
+		/** Opens the run's card collection and loadout manager. */
+		CARDS("Cards"),
 		/** Restarts the current level from the beginning. */
 		RESTART("Restart"),
 		/** Ends the run and returns to the score / main menu flow. */
@@ -315,6 +322,8 @@ public class GameScreen extends Screen {
 	private Cooldown pauseSelectionCooldown;
 	/** Option the cursor is on in the pause menu. */
 	private PauseOption pauseSelection;
+	/** Pixel-art renderer used by the paused loadout preview. */
+	private final CardUI cardUI;
 	/** Whether the "Quit to menu?" confirmation is open (SCRUM-9). */
 	private boolean quitConfirmOpen;
 	/** Whether the cursor is on Yes in the quit confirmation; No otherwise. */
@@ -368,6 +377,8 @@ public class GameScreen extends Screen {
 					  final GameSettings gameSettings, final boolean bonusLife,
 					  final int width, final int height, final int fps) {
 		super(width, height, fps);
+		this.cardUI = new CardUI();
+		this.cardUI.loadAssets(new File("src/cardsystem"));
 
 		this.gameSettings = gameSettings;
 		this.bonusLife = bonusLife;
@@ -548,6 +559,13 @@ public class GameScreen extends Screen {
 		}
 	}
 
+	/** Difference between a card-modified profile value and the live ship's base value. */
+	private static double statBonus(final Map<String, Double> stats, final String key,
+			final double baseValue) {
+		Double effective = stats == null ? null : stats.get(key);
+		return effective == null ? 0.0 : effective.doubleValue() - baseValue;
+	}
+
 	/**
 	 * Updates the elements on screen and checks for events.
 	 */
@@ -559,6 +577,20 @@ public class GameScreen extends Screen {
 				this.items.fireRateBonus(this.ship.getBaseFireRate()),
 				this.items.bulletSpeedBonus(),
 				this.items.movementSpeedBonus(this.ship.getBaseSpeed()));
+		// Card effects are layered on top of Item System bonuses; neither
+		// system overwrites the other's modifiers.
+		CardAPI cardApi = Core.getCardSystem().api();
+		CardAPI.EffectSnapshot cardEffects = cardApi.getActiveEffects();
+		this.ship.setCardBonuses(cardEffects.getFireRateMultiplier(),
+				cardEffects.getProjectileSizeMultiplier(),
+				cardEffects.getProjectileSpeedMultiplier());
+		Map<String, Double> effectiveShipStats = cardApi.getEffectiveBaseStats();
+		this.ship.setCardBaseStatBonuses(
+				statBonus(effectiveShipStats, "movementSpeed", this.ship.getBaseSpeed()),
+				statBonus(effectiveShipStats, "firingRate", this.ship.getBaseFireRate()),
+				statBonus(effectiveShipStats, "bulletsPerShot", this.ship.getType().getBulletsPerShot()));
+		this.items.setCardDurationMultipliers(cardEffects.getShieldDurationMultiplier(),
+				cardEffects.getFreezeDurationMultiplier());
 		// Animated skins (GoG); plain skins return the same colour.
 		this.ship.setSkinColor(this.skin.colorAt(System.currentTimeMillis()));
 
@@ -971,6 +1003,9 @@ public class GameScreen extends Screen {
 			case RESUME:
 				resumeGameplay();
 				break;
+			case CARDS:
+				openCardSystem();
+				break;
 			case RESTART:
 				restartLevel();
 				break;
@@ -985,6 +1020,22 @@ public class GameScreen extends Screen {
 				break;
 		}
 	}
+	/** Opens card management without resuming or resetting the gameplay pause. */
+	private void openCardSystem() {
+		if (!Core.getCardSystem().isRunning())
+			return;
+		CardSystemScreen cardScreen = new CardSystemScreen(this.width,
+				this.height, this.fps, Core.getCardSystem().api());
+		cardScreen.initialize();
+		cardScreen.run();
+		// The original pause timestamp remains intact, so all gameplay timers
+		// are shifted by the full pause duration when Resume is eventually chosen.
+		this.waitForSpaceRelease = true;
+		this.pauseSpaceReleased = false;
+		this.pauseSelectionCooldown.reset();
+		this.quitConfirmOpen = false;
+	}
+
 	/**
 	 * Handles input while the "Quit to menu?" confirmation is open. Uses the
 	 * same keys as the pause menu: W/S or the arrow keys move between Yes
@@ -1122,6 +1173,23 @@ public class GameScreen extends Screen {
 		}
 	}
 
+	/** Draws the eight equipped card copies below the pause menu. */
+	private void drawPausedCardLoadout() {
+		if (!Core.getCardSystem().isRunning())
+			return;
+		CardAPI api = Core.getCardSystem().api();
+		Graphics2D graphics = drawManager.getBackBufferGraphics2D();
+		graphics.setColor(Color.GREEN);
+		graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
+		String title = "CURRENT LOADOUT  " + api.getEquippedCount() + "/"
+				+ api.getLoadoutCapacity();
+		int titleWidth = graphics.getFontMetrics().stringWidth(title);
+		int titleY = this.height * 2 / 3 + 10;
+		graphics.drawString(title, (this.width - titleWidth) / 2, titleY);
+		this.cardUI.drawLoadout(graphics, api.getLoadoutSlots(), api,
+				18, titleY + 7, this.width - 36, 42);
+	}
+
 	private void draw() {
 		drawManager.initDrawing(this);
 
@@ -1231,10 +1299,12 @@ public class GameScreen extends Screen {
 				drawManager.drawQuitConfirm(this, this.quitConfirmYes);
 			} else {
 				String[] options = { PauseOption.RESUME.getLabel(),
+						PauseOption.CARDS.getLabel(),
 						PauseOption.RESTART.getLabel(),
 						PauseOption.QUIT.getLabel() };
 				drawManager.drawPauseMenu(this, options,
 						this.pauseSelection.ordinal());
+				drawPausedCardLoadout();
 			}
 			drawManager.drawKeyHints(this,
 					"w+s / arrows to move, space to select, "
@@ -1429,7 +1499,10 @@ public class GameScreen extends Screen {
 	 * Set B slash (SCRUM-84).
 	 */
 	private void defeatEnemy(final EnemyShip enemyShip) {
-		addScore(this.items.scoreFor(enemyShip.getPointValue()));
+		int itemAdjustedScore = this.items.scoreFor(enemyShip.getPointValue());
+		double cardScoreMultiplier = Core.getCardSystem().api()
+				.getActiveEffects().getScoreMultiplier();
+		addScore((int) Math.round(itemAdjustedScore * cardScoreMultiplier));
 		this.shipsDestroyed++;
 		spawnSparkles(enemyShip);
 		this.enemyShipFormation.destroy(enemyShip);
