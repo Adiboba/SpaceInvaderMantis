@@ -1217,10 +1217,12 @@ public class GameScreen extends Screen {
 							&& checkCollision(bullet, (Entity) this.midBoss)) {
 						addScore(this.midBoss.manageCollisionsBoss(bullet));
 						if (this.level == 5) {
-							SoundManager.getInstance().playSfx(Sound.BOSS_HIT);
-							if (this.midBoss.isDestroyed())
+							if (this.midBoss.isDestroyed()) {
 								SoundManager.getInstance().playSfx(
 										Sound.BOSS_DEATH);
+							} else {
+								SoundManager.getInstance().playSfx(Sound.BOSS_HIT);
+							}
 						} else if (this.level == 10) {
 							if (this.midBoss.isDestroyed()) {
 								SoundManager.getInstance().playSfx(
