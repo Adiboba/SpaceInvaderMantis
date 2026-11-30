@@ -1,6 +1,6 @@
 # Card Catalog and Initial Balance
 
-All values in this document are starting values for playtesting, not final balance.
+Values are starting points for playtesting, not final balance.
 
 ## Standard cards
 
@@ -14,50 +14,71 @@ All values in this document are starting values for playtesting, not final balan
 | Score Matrix | Rare | +5% score | 5 |
 | Luck Blessings | Rare | +1 Luck while equipped | 5 |
 | Ricochet Rounds | Epic | +10% ricochet chance and +1 bounce | 5 |
-| Laser Conversion | Epic | Enables a 3-second laser charge; extra stacks shorten charge by 250 ms | 5 |
-| Lifesteal | Epic | +5% chance to restore 1 health after an enemy defeat | 5 |
+| Laser Conversion | Epic | Enables hold-to-charge piercing beam; extra stacks shorten charge by 250 ms | 5 |
+| Lifesteal | Epic | +5% chance to restore 1 missing health after an enemy defeat | 5 |
 | Triple Space Shot | Legendary | 3-way shot; additional stacks add one projectile | 3 |
-| Necromancy | Legendary | +3% chance to summon the defeated enemy as an ally for 8 seconds | 5 |
+| Necromancy | Legendary | +3% chance to create the defeated enemy as an ally for 8 seconds | 5 |
 
 ## Secret cards
 
 | Card | Requirement | Effect | Stackable |
 |---|---:|---|---|
-| Griffin Blessing | 2 equipped Luck | +2 to every base stat supplied for the active ship | No |
-| Doom | 4 equipped Luck | Manually activate to jump to the nearest future boss level; consumed on success | No |
+| Griffin Blessing | 2 equipped Luck | +2 to every supplied base stat of the active ship | No |
+| Doom | 4 equipped Luck | Deliberately activate to jump to the nearest future boss level; consumed on success | No |
 
-Secret appearance chance is checked separately for each reward choice:
+Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0.1%. Equipped Luck is required; owned-but-unequipped Luck contributes zero.
 
-- Griffin Blessing: 0.5% when at least 2 Luck Blessings stacks are equipped.
-- Doom: 0.1% when at least 4 Luck Blessings stacks are equipped.
+## Reward schedule and rarity
 
-If the required Luck card is collected but not equipped, it contributes zero Luck. An owned non-stackable Secret Card is not offered again. Doom is consumed after a successful forward jump and may become eligible again if the player still meets its Luck requirement and another reward is reached.
+- Rewards occur at completed levels 3, 6, 9, 12, ...
+- Each reward contains two different choices; select one.
+- Each choice rolls: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
+- Secret chances are checked separately before standard rarity selection.
+- The standard rarity distribution is independent of the secret-card checks.
 
-## Reward schedule and rarity weights
+## Advanced mechanics
 
-- A reward is generated after every third completed level: 3, 6, 9, 12, ...
-- Exactly two distinct cards are offered; select one.
-- Each choice has its own standard rarity roll: Common 70, Rare 23, Epic 6, Legendary 1 (out of 100).
-- The Secret Card checks happen before the standard rarity roll. If no Secret Card procs, the normal four-tier roll is used.
-- The two choices in one offer cannot be the same card ID.
+### Ricochet Rounds
 
-## Stacking and loadout rules
+- Each projectile rolls once when its ricochet tracker is created.
+- Chance is 10% per equipped stack, capped at 75%.
+- Maximum bounces are equal to equipped stacks, capped at 3.
+- The tracker remembers the first hit and every subsequent target. It selects the nearest alive hostile candidate within the supplied maximum distance; diagonal targets are naturally included through Euclidean distance.
+- Dead, friendly and already-hit targets are ignored.
 
-- The loadout has exactly 8 slots.
-- One card ID occupies one slot regardless of its stack count.
-- First acquisition auto-equips if a slot is available.
-- A stackable duplicate increments its existing count up to the card's maximum.
-- A non-stackable duplicate is rejected.
-- If all 8 slots are occupied, a new card is still collected but remains unequipped and inactive.
-- Unequipped cards do not contribute combat effects or Luck.
-- Players can move, equip and unequip owned cards through `CardAPI`.
+### Triple Space Shot
 
-## Specific behaviour notes
+- 1 stack = 3 projectiles; 2 = 4; 3 = 5.
+- Directions are distributed symmetrically around the host-provided aim vector across a 40-degree total spread.
+- The API returns normalized directions and the origin; the host creates the actual game bullets.
 
-- Ricochet: every equipped stack contributes 10% chance; successful ricochet chains are capped at 3 bounces. A projectile tracker prevents hitting the same target twice.
-- Laser: base charge is 3,000 ms. Each stack after the first reduces charge by 250 ms, to a minimum of 1,500 ms.
-- Lifesteal: the roll is made once when an enemy is defeated, not per bullet hit; a success returns 1 health to the host.
-- Triple Space Shot: 3 projectiles at one stack, 4 at two, 5 at three.
-- Necromancy: the host receives an ally-summon request with the defeated enemy's archetype ID and an 8,000 ms duration.
-- Griffin Blessing: applied to the active ship's base-stat map only while equipped. The host supplies the stat map; all supplied stat entries receive +2.
-- Doom: requires the card to be equipped. It picks the smallest configured boss level strictly greater than the current level. If none exists, it does not activate or consume the card.
+### Laser Conversion
+
+- Base charge: 3,000 ms.
+- Each stack after the first reduces charge by 250 ms, minimum 1,500 ms.
+- Releasing before fully charged cancels the shot. A successful release creates one beam and resets the controller for another charge cycle.
+- Default beam plan: 900 range, 18 width and 1.5 damage multiplier; the host can override these values when releasing.
+- Beam collision queries return every living hostile intersected by the line segment, sorted from nearest to farthest, allowing piercing behaviour.
+
+### Lifesteal
+
+- Rolled once per enemy defeat, not per bullet hit.
+- Chance is 5% per equipped stack, capped at 50%.
+- A successful proc restores 1 health, capped at the player's missing health. No roll is wasted at full health.
+
+### Necromancy
+
+- Chance is 3% per equipped stack, capped at 30%.
+- The host supplies an `EnemyBlueprint` containing archetype ID, position, max health, attack damage, movement speed, attack interval, attack range and aggro range.
+- A successful proc creates a module-managed ally for 8,000 ms. It tracks health, lifetime, nearest-hostile targeting, chase movement, player-follow movement and attack cooldown/actions.
+- Maximum 3 active allies per run (a provisional safety/balance cap). The host applies returned `AllyAction` values to its displayed entities and collision/health model.
+
+### Griffin Blessing and Doom
+
+- Griffin adds +2 to every key in the host-supplied BASE stat map while equipped. Do not pass already card/item-modified values.
+- Doom requires equipped status, selects the smallest configured boss level greater than the current level, and consumes itself only after a valid forward destination is found.
+
+
+## Temporary artwork
+
+All 14 current card IDs have temporary pixel-art PNG icons in `assets/icons/`. The images are placeholders and can be swapped through `assets/card-art.properties` without changing the Java definitions or effect logic.
