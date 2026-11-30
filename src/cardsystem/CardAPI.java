@@ -14,6 +14,11 @@ public final class CardAPI {
 
     CardAPI(CardSystem system) { this.system = system; }
 
+    /** Forwards completed-level reward events through the public API facade. */
+    public RewardOffer onLevelCompleted(int completedLevel) {
+        return system.onLevelCompleted(completedLevel);
+    }
+
     public boolean isInitialized() { return system.isInitialized(); }
     public boolean isRunning() { return system.isRunning(); }
     public boolean isReady() { return system.isReady(); }
@@ -28,8 +33,6 @@ public final class CardAPI {
     public int getTotalCardCopies() { return system.getTotalCardCopies(); }
     public int getLuckLevel() { return system.getLuckLevel(); }
     public RewardOffer getPendingReward() { return system.getPendingReward(); }
-    /** Called by the host after a level is successfully cleared. */
-    public RewardOffer onLevelCompleted(int completedLevel) { return system.onLevelCompleted(completedLevel); }
     public EffectSnapshot getActiveEffects() { return system.getActiveEffects(); }
     public Map<String, Double> getEffectiveBaseStats() { return system.getEffectiveBaseStats(); }
     /** Returns host base stats plus namespaced card.* buff/attribute values. */
@@ -126,12 +129,12 @@ public final class CardAPI {
     public static final class CardInfo {
         private final CardCatalog.CardDefinition definition;
         private final int stacks;
-        private final boolean equipped;
+        private final int equippedStacks;
 
-        CardInfo(CardCatalog.CardDefinition definition, int stacks, boolean equipped) {
+        CardInfo(CardCatalog.CardDefinition definition, int stacks, int equippedStacks) {
             this.definition = definition;
             this.stacks = stacks;
-            this.equipped = equipped;
+            this.equippedStacks = equippedStacks;
         }
         public String getId() { return definition.getId(); }
         public String getName() { return definition.getName(); }
@@ -140,9 +143,10 @@ public final class CardAPI {
         public CardCatalog.Rarity getRarity() { return definition.getRarity(); }
         public CardCatalog.EffectType getEffectType() { return definition.getEffectType(); }
         public int getStacks() { return stacks; }
+        public int getEquippedStacks() { return equippedStacks; }
         public int getMaxStacks() { return definition.getMaxStacks(); }
         public boolean isStackable() { return definition.isStackable(); }
-        public boolean isEquipped() { return equipped; }
+        public boolean isEquipped() { return equippedStacks > 0; }
         public int getRequiredLuck() { return definition.getRequiredLuck(); }
         public String getArtworkKey() { return definition.getId(); }
         public CardCatalog.CardDefinition getDefinition() { return definition; }
@@ -239,6 +243,7 @@ public final class CardAPI {
         public double getFreezeDurationMultiplier() { return freezeDurationMultiplier; }
         public double getScoreMultiplier() { return scoreMultiplier; }
         public int getLuckLevel() { return luckLevel; }
+        /** Returns 1.0 while at least one Ricochet copy is equipped, otherwise 0.0. */
         public double getRicochetChance() { return ricochetChance; }
         public int getRicochetMaxBounces() { return ricochetMaxBounces; }
         public boolean isLaserEnabled() { return laserEnabled; }

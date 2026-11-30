@@ -36,6 +36,8 @@ public class EnemyShip extends Entity {
 	private boolean isDestroyed;
 	/** Remaining health; ordinary and bonus ships start with one hit point. */
 	private int health = 1;
+	/** Starting health, retained for temporary card-ally blueprints. */
+	private int maxHealth = 1;
 	/** Values of the ship, in points, when destroyed. */
 	private int pointValue;
 	/** How long the explosion flickers after a hit, in milliseconds. */
@@ -101,6 +103,7 @@ public class EnemyShip extends Entity {
 		if (health < 1)
 			throw new IllegalArgumentException("Enemy health must be positive");
 		this.health = health;
+		this.maxHealth = health;
 		if (health > 1)
 			setColor(Color.YELLOW);
 	}
@@ -121,6 +124,11 @@ public class EnemyShip extends Entity {
 	/** @return Remaining hit points. */
 	public final int getHealth() {
 		return this.health;
+	}
+
+	/** @return Starting health before this enemy took damage. */
+	public final int getMaxHealth() {
+		return this.maxHealth;
 	}
 
 	/**

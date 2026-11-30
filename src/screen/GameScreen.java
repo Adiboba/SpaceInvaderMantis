@@ -3,11 +3,13 @@ package screen;
 
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -17,6 +19,7 @@ import java.util.Queue;
 import java.util.Set;
 
 import cardsystem.CardAPI;
+import cardsystem.CardIntegration;
 import cardsystem.CardUI;
 import engine.soundEngine.Sound;
 import engine.soundEngine.SoundManager;
@@ -118,6 +121,10 @@ public class GameScreen extends Screen {
 	private static final int SEPARATION_LINE_HEIGHT = 40;
 	/** Lives at or below this value start the glitch. */
 	private static final int LOW_HEALTH_LIVES = 1;
+	/** The standard run life cap; Lifesteal restores one missing life. */
+	private static final int CARD_LIFE_CAP = 3;
+	/** Maximum distance for a Ricochet Rounds target search. */
+	private static final double CARD_RICOCHET_RANGE = 220.0;
 	/** Low-life effect duration (ms). */
 	private static final int LOW_HEALTH_EFFECT_DURATION = 5000;
 	/** Coins awarded when a regular enemy's drop chance succeeds. */
@@ -222,6 +229,20 @@ public class GameScreen extends Screen {
 	private long achievementPopupStartedAt;
 	/** Set of all bullets fired by on screen ships. */
 	private Set<Bullet> bullets;
+	/** Per-projectile Ricochet state; removed whenever its bullet is recycled. */
+	private final Map<Bullet, CardAPI.RicochetTracker> cardRicochetTrackers =
+			new HashMap<Bullet, CardAPI.RicochetTracker>();
+	/** Hold-to-charge controller used while Laser Conversion is equipped. */
+	private CardAPI.LaserCharge cardLaserCharge;
+	/** Briefly displayed beam from the most recent successful Laser Conversion. */
+	private CardAPI.LaserBeam activeCardLaserBeam;
+	private long activeCardLaserBeamUntil;
+	private double cardLaserChargeProgress;
+	/** Doom skips to a boss by returning a GameState immediately before its destination. */
+	private int doomDestinationLevel;
+	private boolean doomKeyWasDown;
+	private String cardNotice = "";
+	private long cardNoticeUntil;
 	/** Set of coins currently dropped and falling on screen. */
 	private Set<Coin> coins;
 	/** Coins picked up since this level (or its last restart) began. They
@@ -581,6 +602,15 @@ public class GameScreen extends Screen {
 		// system overwrites the other's modifiers.
 		CardAPI cardApi = Core.getCardSystem().api();
 		CardAPI.EffectSnapshot cardEffects = cardApi.getActiveEffects();
+		if (cardEffects.isLaserEnabled()) {
+			if (this.cardLaserCharge == null
+					|| this.cardLaserCharge.getChargeMillis() != cardEffects.getLaserChargeMillis())
+				this.cardLaserCharge = cardApi.createLaserCharge();
+		} else if (this.cardLaserCharge != null) {
+			this.cardLaserCharge.cancel();
+			this.cardLaserCharge = null;
+			this.cardLaserChargeProgress = 0.0;
+		}
 		this.ship.setCardBonuses(cardEffects.getFireRateMultiplier(),
 				cardEffects.getProjectileSizeMultiplier(),
 				cardEffects.getProjectileSpeedMultiplier());
@@ -595,6 +625,16 @@ public class GameScreen extends Screen {
 		this.ship.setSkinColor(this.skin.colorAt(System.currentTimeMillis()));
 
 		if (handlePauseInput()) {
+			draw();
+			return;
+		}
+
+		boolean doomDown = inputManager.isKeyDown(KeyEvent.VK_F);
+		boolean newDoomPress = doomDown && !this.doomKeyWasDown;
+		this.doomKeyWasDown = doomDown;
+		CardAPI.CardInfo doomCard = cardApi.getCard("doom");
+		if (newDoomPress && doomCard != null && doomCard.isEquipped()
+				&& tryActivateDoom(cardApi)) {
 			draw();
 			return;
 		}
@@ -644,12 +684,41 @@ public class GameScreen extends Screen {
 						this.ship.getPositionX() + this.ship.getWidth() / 2,
 						this.ship.getPositionY()))
 					this.screenShake.trigger();
-				if (shootHeld && !chanting) {
-					// Count bullets, not trigger pulls: Two Way fires two at
-					// once, and accuracy is kills per bullet.
+				boolean laserHandledInput = false;
+				long nowMillis = System.currentTimeMillis();
+				if (this.cardLaserCharge != null && this.cardLaserCharge.isEnabled()) {
+					laserHandledInput = true;
+					if (shootHeld) {
+						this.cardLaserCharge.press(nowMillis);
+						this.cardLaserChargeProgress = this.cardLaserCharge.getChargeProgress(nowMillis);
+					} else if (this.cardLaserCharge.isPressed()) {
+						this.cardLaserChargeProgress = 0.0;
+						double originX = this.ship.getPositionX() + this.ship.getWidth() / 2.0;
+						CardAPI.LaserBeam beam = this.cardLaserCharge.releaseBeam(nowMillis,
+								originX, this.ship.getPositionY(), originX,
+								SEPARATION_LINE_HEIGHT, 900.0, 18.0, 1.5);
+						if (beam != null) fireCardLaser(beam);
+					}
+				}
+				if (shootHeld && !chanting && !laserHandledInput) {
+					// Generate one normalized direction per Triple Space Shot projectile.
 					int bulletsBefore = this.bullets.size();
-					if (this.ship.shoot(this.bullets))
+					Set<Bullet> bulletsBeforeSet = new HashSet<Bullet>(this.bullets);
+					CardAPI.ProjectilePattern pattern = cardEffects.getSpreadProjectiles() > 1
+							? cardApi.createProjectilePattern(
+									this.ship.getPositionX() + this.ship.getWidth() / 2.0,
+									this.ship.getPositionY(),
+									this.ship.getPositionX() + this.ship.getWidth() / 2.0,
+									this.ship.getPositionY() - 100.0) : null;
+					if (this.ship.shoot(this.bullets, pattern)) {
 						this.bulletsShot += this.bullets.size() - bulletsBefore;
+						for (Bullet fired : this.bullets) {
+							if (!bulletsBeforeSet.contains(fired) && fired.getSpeed() < 0) {
+								CardAPI.RicochetTracker tracker = cardApi.createRicochetTracker();
+								if (tracker != null) this.cardRicochetTrackers.put(fired, tracker);
+							}
+						}
+					}
 				}
 				useItemSlots(); // Item System (Team CS)
 			}
@@ -702,6 +771,7 @@ public class GameScreen extends Screen {
 				&& !this.levelFinished && this.lives > 0
 				&& !this.ship.isDestroyed());
 		manageCollisions();
+		updateCardAllies();
 		showScoreBoostPopups(); // Item System (Team CS)
 		cleanBullets();
 		updateParticles(); // AUTHORED BY: VFX TEAM (Effection)
@@ -945,6 +1015,8 @@ public class GameScreen extends Screen {
 			resumeGameplay();
 		else {
 			this.paused = true;
+			if (this.cardLaserCharge != null) this.cardLaserCharge.cancel();
+			this.cardLaserChargeProgress = 0.0;
 			this.pauseStartedAt = System.currentTimeMillis();
 			this.countdownPaused = !this.inputDelay.checkFinished();
 			this.pauseSpaceReleased = !inputManager.isKeyDown(KeyEvent.VK_SPACE);
@@ -1190,6 +1262,82 @@ public class GameScreen extends Screen {
 				18, titleY + 7, this.width - 36, 42);
 	}
 
+	/** Draws living Necromancy allies as small friendly pixel ships. */
+	private void drawCardAllies() {
+		CardAPI api = Core.getCardSystem().api();
+		if (!api.isRunning() || api.getStatus().getActiveAllies() == 0) return;
+		Graphics2D graphics = drawManager.getBackBufferGraphics2D();
+		for (CardAPI.TemporaryAllySnapshot ally : api.getActiveAllies()) {
+			int x = (int) Math.round(ally.getX());
+			int y = (int) Math.round(ally.getY());
+			int[] xs = { x, x + 7, x + 14, x + 10, x + 4 };
+			int[] ys = { y + 12, y, y + 12, y + 16, y + 16 };
+			graphics.setColor(new Color(94, 245, 184));
+			graphics.fillPolygon(xs, ys, xs.length);
+			graphics.setColor(new Color(220, 255, 245));
+			graphics.drawPolygon(xs, ys, xs.length);
+			graphics.drawLine(x + 7, y + 5, x + 7, y + 13);
+		}
+	}
+
+	/** Briefly renders the last piercing beam and its charge progress. */
+	private void drawCardLaserBeam() {
+		if (this.activeCardLaserBeam == null
+				|| System.currentTimeMillis() > this.activeCardLaserBeamUntil) {
+			this.activeCardLaserBeam = null;
+			return;
+		}
+		Graphics2D graphics = drawManager.getBackBufferGraphics2D();
+		graphics.setStroke(new BasicStroke(6.0f));
+		graphics.setColor(new Color(65, 210, 255, 120));
+		graphics.drawLine((int) Math.round(this.activeCardLaserBeam.getStartX()),
+				(int) Math.round(this.activeCardLaserBeam.getStartY()),
+				(int) Math.round(this.activeCardLaserBeam.getEndX()),
+				(int) Math.round(this.activeCardLaserBeam.getEndY()));
+		graphics.setStroke(new BasicStroke(2.0f));
+		graphics.setColor(new Color(230, 255, 255, 230));
+		graphics.drawLine((int) Math.round(this.activeCardLaserBeam.getStartX()),
+				(int) Math.round(this.activeCardLaserBeam.getStartY()),
+				(int) Math.round(this.activeCardLaserBeam.getEndX()),
+				(int) Math.round(this.activeCardLaserBeam.getEndY()));
+	}
+
+	/** Keeps active card controls visible without taking over the HUD. */
+	private void drawCardIndicators() {
+		Graphics2D graphics = drawManager.getBackBufferGraphics2D();
+		long now = System.currentTimeMillis();
+		if (this.cardLaserCharge != null && this.cardLaserCharge.isPressed()) {
+			int barWidth = Math.min(150, this.width / 3);
+			int barX = (this.width - barWidth) / 2;
+			int barY = 92;
+			graphics.setColor(new Color(15, 22, 38, 220));
+			graphics.fillRect(barX, barY, barWidth, 9);
+			graphics.setColor(new Color(80, 210, 255));
+			graphics.fillRect(barX + 1, barY + 1,
+					Math.max(0, Math.min(barWidth - 2,
+						(int) Math.round((barWidth - 2) * this.cardLaserChargeProgress))), 7);
+			graphics.setColor(Color.WHITE);
+			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
+			String chargingLabel = "LASER CHARGING";
+			graphics.drawString(chargingLabel, (this.width
+					- graphics.getFontMetrics().stringWidth(chargingLabel)) / 2, barY - 4);
+		}
+		if (this.cardNotice != null && !this.cardNotice.isEmpty() && now <= this.cardNoticeUntil) {
+			graphics.setColor(new Color(160, 245, 205));
+			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
+			graphics.drawString(this.cardNotice, (this.width
+					- graphics.getFontMetrics().stringWidth(this.cardNotice)) / 2,
+					this.height - 58);
+		}
+		CardAPI api = Core.getCardSystem().api();
+		CardAPI.CardInfo doom = api.isRunning() ? api.getCard("doom") : null;
+		if (doom != null && doom.isEquipped() && !this.levelFinished) {
+			graphics.setColor(new Color(235, 170, 190));
+			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
+			graphics.drawString("F: ACTIVATE DOOM", this.width - 154, 94);
+		}
+	}
+
 	private void draw() {
 		drawManager.initDrawing(this);
 
@@ -1236,6 +1384,7 @@ public class GameScreen extends Screen {
 			} else {
 				this.enemyShipFormation.draw();
 			}
+			drawCardAllies();
 
 			// Hit sparkles move with the game world.
 			drawManager.drawParticles(this, this.particles,
@@ -1249,6 +1398,7 @@ public class GameScreen extends Screen {
 				drawManager.drawEntity(bullet, bullet.getPositionX(),
 						bullet.getPositionY());
 			}
+			drawCardLaserBeam();
 			// Stop shake offset before full-screen dim.
 			drawManager.setWorldOffset(0, 0);
 			// Damage dim (under HUD, so score/lives stay bright). AUTHORED BY: VFX TEAM (Effection)
@@ -1287,6 +1437,7 @@ public class GameScreen extends Screen {
 				engine.DiamondManager.getInstance().getDiamonds(), this.score);
 		drawManager.drawHorizontalLine(this, SEPARATION_LINE_HEIGHT - 1);
 		drawManager.drawItemHud(this, this.items); // Item System (Team CS)
+		drawCardIndicators();
 		// Boss health bar: fixed overlay a row below the item HUD slots
 		// (y 43-75, Team CS), so the two never collide.
 		drawManager.drawBossHealthBar(this, this.midBoss, 82);
@@ -1401,6 +1552,7 @@ public class GameScreen extends Screen {
 				recyclable.add(bullet);
 		}
 		this.bullets.removeAll(recyclable);
+		for (Bullet bullet : recyclable) this.cardRicochetTrackers.remove(bullet);
 		BulletPool.recycle(recyclable);
 	}
 
@@ -1414,7 +1566,8 @@ public class GameScreen extends Screen {
 				recyclable.add(bullet);
 				continue;
 			}
-			if (bullet.getSpeed() > 0) {
+			// Ricochet projectiles remain friendly even when a bounce sends them downward.
+			if (bullet.getSpeed() > 0 && !this.cardRicochetTrackers.containsKey(bullet)) {
 				if (checkCollision(bullet, this.ship) && !this.levelFinished) {
 					recyclable.add(bullet);
 					if (!this.ship.isDestroyed()
@@ -1436,7 +1589,7 @@ public class GameScreen extends Screen {
 					if (this.midBoss != null
 							&& !this.midBoss.isDestroyed()
 							&& checkCollision(bullet, (Entity) this.midBoss)) {
-						addScore(this.midBoss.manageCollisionsBoss(bullet));
+						addCardAdjustedScore(this.midBoss.manageCollisionsBoss(bullet));
 						if (this.midBoss.isDestroyed()) {
 							this.shipsDestroyed++;
 							this.screenShake.trigger();
@@ -1445,27 +1598,33 @@ public class GameScreen extends Screen {
 							showUnlockedAchievement(Core.getAchievementManager()
 									.recordEnemyDefeated());
 						}
-						recyclable.add(bullet);
+						if (!tryCardRicochet(bullet, "card-boss")) recyclable.add(bullet);
 					}
 				} else {
+					boolean hasRicochet = this.cardRicochetTrackers.containsKey(bullet);
 					for (EnemyShip enemyShip : this.enemyShipFormation) {
 						if (!enemyShip.isDestroyed()
 								&& checkCollision(bullet, enemyShip)) {
-							recyclable.add(bullet);
-							// Surviving hits consume the bullet without awarding kill rewards.
-							if (!enemyShip.takeDamage(1)) {
+							boolean defeated = enemyShip.takeDamage(1);
+							if (defeated) {
+								defeatEnemy(enemyShip);
+							} else {
 								SoundManager.getInstance().playSfx(Sound.ENEMY_HIT);
-								continue;
 							}
-							defeatEnemy(enemyShip);
+							// Normal wide projectiles preserve the existing multi-target
+							// behaviour. Ricochet projectiles redirect once, then seek
+							// their next target on a later frame.
+							boolean ricocheted = tryCardRicochet(bullet, enemyShip);
+							if (ricocheted) break;
 							recyclable.add(bullet);
+							if (hasRicochet) break;
 						}
 					}
 				}
 				if (this.enemyShipSpecial != null
 						&& !this.enemyShipSpecial.isDestroyed()
 						&& checkCollision(bullet, this.enemyShipSpecial)) {
-					addScore(this.items.scoreFor(this.enemyShipSpecial.getPointValue())); // score boost (Team CS)
+					addCardAdjustedScore(this.items.scoreFor(this.enemyShipSpecial.getPointValue())); // score boost (Team CS)
 					this.shipsDestroyed++;
 					spawnSparkles(this.enemyShipSpecial); // AUTHORED BY: VFX TEAM (Effection)
 					this.enemyShipSpecial.destroy();
@@ -1478,10 +1637,11 @@ public class GameScreen extends Screen {
 					queueScoreBoostPopup(this.enemyShipSpecial, true); // Item System (Team CS)
 					dropCoin(this.enemyShipSpecial, BONUS_COIN_VALUE);
 					this.items.onEnemyDefeated(this.enemyShipSpecial, true);
+					applyCardEnemyDefeatEffects(this.enemyShipSpecial);
 					showUnlockedAchievement(Core.getAchievementManager()
 							.recordEnemyDefeated());
 					this.enemyShipSpecialExplosionCooldown.reset();
-					recyclable.add(bullet);
+					if (!tryCardRicochet(bullet, this.enemyShipSpecial)) recyclable.add(bullet);
 				}
 				// Bonus meteor: only player bullets hit it. VFX TEAM (Effection)
 				if (!recyclable.contains(bullet) && this.meteors.tryHit(bullet))
@@ -1489,6 +1649,7 @@ public class GameScreen extends Screen {
 			}
 		}
 		this.bullets.removeAll(recyclable);
+		for (Bullet bullet : recyclable) this.cardRicochetTrackers.remove(bullet);
 		BulletPool.recycle(recyclable);
 		this.debris.releaseShrapnel(this.bullets); // Debris Field (SCRUM-91)
 	}
@@ -1500,9 +1661,7 @@ public class GameScreen extends Screen {
 	 */
 	private void defeatEnemy(final EnemyShip enemyShip) {
 		int itemAdjustedScore = this.items.scoreFor(enemyShip.getPointValue());
-		double cardScoreMultiplier = Core.getCardSystem().api()
-				.getActiveEffects().getScoreMultiplier();
-		addScore((int) Math.round(itemAdjustedScore * cardScoreMultiplier));
+		addCardAdjustedScore(itemAdjustedScore);
 		this.shipsDestroyed++;
 		spawnSparkles(enemyShip);
 		this.enemyShipFormation.destroy(enemyShip);
@@ -1519,8 +1678,197 @@ public class GameScreen extends Screen {
 		queueScoreBoostPopup(enemyShip, false); // Item System (Team CS)
 		maybeDropCoin(enemyShip);
 		this.items.onEnemyDefeated(enemyShip, false);
+		applyCardEnemyDefeatEffects(enemyShip);
 		showUnlockedAchievement(Core.getAchievementManager()
 				.recordEnemyDefeated());
+	}
+
+	/** Applies Score Matrix to all score earned from enemy and boss hits. */
+	private void addCardAdjustedScore(final int baseScore) {
+		double multiplier = Core.getCardSystem().api()
+				.getActiveEffects().getScoreMultiplier();
+		addScore((int) Math.round(baseScore * multiplier));
+	}
+
+	/** Applies the two enemy-defeat card procs to the game's life counter and ally manager. */
+	private void applyCardEnemyDefeatEffects(final EnemyShip enemyShip) {
+		CardAPI api = Core.getCardSystem().api();
+		CardAPI.EffectSnapshot effects = api.getActiveEffects();
+		if (effects.getLifestealChance() > 0.0) {
+			CardAPI.LifestealResult result = api.rollLifestealOnEnemyDefeated(
+					this.lives, CARD_LIFE_CAP);
+			if (result.getRestoredHealth() > 0) {
+				this.lives = result.getResultingHealth();
+				this.cardNotice = "LIFESTEAL +" + result.getRestoredHealth() + " LIFE";
+				this.cardNoticeUntil = System.currentTimeMillis() + 1600L;
+			}
+		}
+		if (effects.getNecromancyChance() > 0.0 && enemyShip != null) {
+			double x = enemyShip.getPositionX() + enemyShip.getWidth() / 2.0;
+			double y = enemyShip.getPositionY() + enemyShip.getHeight() / 2.0;
+			CardAPI.EnemyBlueprint blueprint = new CardAPI.EnemyBlueprint(
+					enemyShip.getSpriteType().name(), x, y,
+					Math.max(1, enemyShip.getMaxHealth()), 1,
+					110.0, 900L, 26.0, 260.0);
+			CardAPI.TemporaryAlly ally = api.trySummonTemporaryAlly(
+					blueprint, System.currentTimeMillis());
+			if (ally != null) {
+				this.cardNotice = "NECROMANCY - ALLY SUMMONED";
+				this.cardNoticeUntil = System.currentTimeMillis() + 1600L;
+			}
+		}
+	}
+
+	/** Stable identity string for one live enemy object. */
+	private static String cardEnemyTargetId(final EnemyShip enemyShip) {
+		return "card-enemy-" + System.identityHashCode(enemyShip);
+	}
+
+	/** Builds fresh hostile snapshots for Ricochet, laser and temporary-ally targeting. */
+	private List<CardAPI.CombatTarget> cardHostileTargets() {
+		List<CardAPI.CombatTarget> targets = new ArrayList<CardAPI.CombatTarget>();
+		if (this.enemyShipFormation != null) {
+			for (EnemyShip enemyShip : this.enemyShipFormation) {
+				if (enemyShip == null || enemyShip.isDestroyed() || enemyShip.getHealth() <= 0) continue;
+				targets.add(new CardAPI.CombatTarget(cardEnemyTargetId(enemyShip),
+						enemyShip.getPositionX() + enemyShip.getWidth() / 2.0,
+						enemyShip.getPositionY() + enemyShip.getHeight() / 2.0,
+						Math.max(enemyShip.getWidth(), enemyShip.getHeight()) / 2.0, true, true));
+			}
+		}
+		if (this.enemyShipSpecial != null && !this.enemyShipSpecial.isDestroyed()) {
+			EnemyShip special = this.enemyShipSpecial;
+			targets.add(new CardAPI.CombatTarget(cardEnemyTargetId(special),
+					special.getPositionX() + special.getWidth() / 2.0,
+					special.getPositionY() + special.getHeight() / 2.0,
+					Math.max(special.getWidth(), special.getHeight()) / 2.0, true, true));
+		}
+		if (this.midBoss != null && !this.midBoss.isDestroyed()) {
+			Entity boss = (Entity) this.midBoss;
+			targets.add(new CardAPI.CombatTarget("card-boss",
+					boss.getPositionX() + boss.getWidth() / 2.0,
+					boss.getPositionY() + boss.getHeight() / 2.0,
+					Math.max(boss.getWidth(), boss.getHeight()) / 2.0, true, true));
+		}
+		return targets;
+	}
+
+	private EnemyShip findCardEnemy(final String targetId) {
+		if (targetId == null) return null;
+		if (this.enemyShipFormation != null) {
+			for (EnemyShip enemyShip : this.enemyShipFormation)
+				if (targetId.equals(cardEnemyTargetId(enemyShip)) && !enemyShip.isDestroyed()) return enemyShip;
+		}
+		if (this.enemyShipSpecial != null && !this.enemyShipSpecial.isDestroyed()
+				&& targetId.equals(cardEnemyTargetId(this.enemyShipSpecial))) return this.enemyShipSpecial;
+		return null;
+	}
+
+	/** Redirects a Ricochet projectile to the nearest unhit hostile after a collision. */
+	private boolean tryCardRicochet(final Bullet bullet, final EnemyShip hitEnemy) {
+		return hitEnemy != null && tryCardRicochet(bullet, cardEnemyTargetId(hitEnemy));
+	}
+
+	/** Handles both ordinary enemies and the boss target's stable ID. */
+	private boolean tryCardRicochet(final Bullet bullet, final String hitId) {
+		CardAPI.RicochetTracker tracker = this.cardRicochetTrackers.get(bullet);
+		if (tracker == null || hitId == null) return false;
+		if (tracker.getHitTargets().isEmpty()) tracker.rememberInitialHit(hitId);
+		CardAPI.CombatTarget next = tracker.selectNextTarget(
+				bullet.getPositionX() + bullet.getWidth() / 2.0,
+				bullet.getPositionY() + bullet.getHeight() / 2.0,
+				cardHostileTargets(), CARD_RICOCHET_RANGE);
+		if (next == null) {
+			this.cardRicochetTrackers.remove(bullet);
+			return false;
+		}
+		double dx = next.getX() - (bullet.getPositionX() + bullet.getWidth() / 2.0);
+		double dy = next.getY() - (bullet.getPositionY() + bullet.getHeight() / 2.0);
+		double distance = Math.sqrt(dx * dx + dy * dy);
+		if (distance <= 0.0001) return false;
+		double speed = Math.max(1.0, Math.sqrt(
+				bullet.getSpeedX() * bullet.getSpeedX() + bullet.getSpeed() * bullet.getSpeed()));
+		bullet.setSpeedX((int) Math.round(speed * dx / distance));
+		bullet.setSpeed((int) Math.round(speed * dy / distance));
+		return true;
+	}
+
+	/** Fires and resolves one piercing Laser Conversion beam against live targets. */
+	private void fireCardLaser(final CardAPI.LaserBeam beam) {
+		this.activeCardLaserBeam = beam;
+		this.activeCardLaserBeamUntil = System.currentTimeMillis() + 220L;
+		List<String> hitIds = beam.findHitTargets(cardHostileTargets());
+		for (String targetId : hitIds) {
+			if ("card-boss".equals(targetId)) {
+				if (this.midBoss != null && !this.midBoss.isDestroyed()) {
+					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
+					if (this.midBoss.isDestroyed()) {
+						this.shipsDestroyed++;
+						showUnlockedAchievement(Core.getAchievementManager().recordBossDefeated());
+						showUnlockedAchievement(Core.getAchievementManager().recordEnemyDefeated());
+					}
+				}
+				continue;
+			}
+			EnemyShip enemyShip = findCardEnemy(targetId);
+			if (enemyShip != null && enemyShip.takeDamage(
+						Math.max(1, (int) Math.round(beam.getDamageMultiplier())))) {
+				if (enemyShip == this.enemyShipSpecial) {
+					addCardAdjustedScore(this.items.scoreFor(enemyShip.getPointValue()));
+					this.shipsDestroyed++;
+					spawnSparkles(enemyShip);
+					enemyShip.destroy();
+					dropCoin(enemyShip, BONUS_COIN_VALUE);
+					this.items.onEnemyDefeated(enemyShip, true);
+					applyCardEnemyDefeatEffects(enemyShip);
+					this.enemyShipSpecialExplosionCooldown.reset();
+				} else {
+					defeatEnemy(enemyShip);
+				}
+			}
+		}
+	}
+
+	/** Advances Necromancy allies and applies their returned attack actions to real enemies. */
+	private void updateCardAllies() {
+		CardAPI api = Core.getCardSystem().api();
+		if (!api.isRunning() || api.getStatus().getActiveAllies() == 0) return;
+		List<CardAPI.AllyAction> actions = api.updateTemporaryAllies(
+				System.currentTimeMillis(),
+				this.ship.getPositionX() + this.ship.getWidth() / 2.0,
+				this.ship.getPositionY() + this.ship.getHeight() / 2.0,
+				cardHostileTargets());
+		for (CardAPI.AllyAction action : actions) {
+			if (action.getType() != CardAPI.AllyAction.Type.ATTACK) continue;
+			if ("card-boss".equals(action.getTargetId())) {
+				if (this.midBoss != null && !this.midBoss.isDestroyed()) {
+					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
+					if (this.midBoss.isDestroyed()) {
+						this.shipsDestroyed++;
+						showUnlockedAchievement(Core.getAchievementManager().recordBossDefeated());
+						showUnlockedAchievement(Core.getAchievementManager().recordEnemyDefeated());
+					}
+				}
+				continue;
+			}
+			EnemyShip target = findCardEnemy(action.getTargetId());
+			if (target != null && target.takeDamage(action.getDamage())) defeatEnemy(target);
+		}
+	}
+
+	/** Handles the deliberate F-key activation of the equipped single-use Doom card. */
+	private boolean tryActivateDoom(final CardAPI api) {
+		CardAPI.DoomResult result = api.activateDoom(this.level,
+				CardIntegration.getCampaignBossLevels());
+		this.cardNotice = result.getMessage();
+		this.cardNoticeUntil = System.currentTimeMillis() + 2400L;
+		if (!result.isActivated()) return false;
+		this.doomDestinationLevel = result.getDestinationLevel();
+		this.levelFinished = true;
+		this.screenFinishedCooldown.reset();
+		if (this.cardLaserCharge != null) this.cardLaserCharge.cancel();
+		this.cardLaserChargeProgress = 0.0;
+		return true;
 	}
 
 	/** Moves the Set B slash and cuts what it reaches (SCRUM-84). */
@@ -1536,7 +1884,7 @@ public class GameScreen extends Screen {
 					&& this.slashChant.takeBossHit()) {
 				// Heavy damage, not a kill: a few hits at once, like that many bullets.
 				for (int i = 0; i < SlashChant.BOSS_DAMAGE && !this.midBoss.isDestroyed(); i++)
-					addScore(this.midBoss.manageCollisionsBoss(null));
+					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
 				this.screenShake.trigger();
 				if (this.midBoss.isDestroyed()) {
 					this.shipsDestroyed++;
@@ -1847,7 +2195,9 @@ public class GameScreen extends Screen {
 	 * @return Current game state.
 	 */
 	public final GameState getGameState() {
-		return new GameState(this.level, this.score, this.lives,
+		int nextTransitionLevel = this.doomDestinationLevel > 0
+				? this.doomDestinationLevel - 1 : this.level;
+		return new GameState(nextTransitionLevel, this.score, this.lives,
 				this.bulletsShot, this.shipsDestroyed, this.pendingDiamonds,
 				this.levelsCompletedRun, this.coinsCollected);
 	}

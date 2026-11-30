@@ -153,9 +153,11 @@ public final class CardUI {
             g.setColor(TEXT);
             g.setFont(new Font(Font.MONOSPACED, Font.BOLD, Math.max(15, width / 30)));
             centerText(g, "SELECT A CARD!", x + width / 2, y + Math.max(30, height / 13));
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(9, width / 58)));
+            // The subtitle was difficult to read at the native game resolution.
+            // Give it a clear step up without competing with the main title.
+            g.setFont(new Font(Font.MONOSPACED, Font.BOLD, Math.max(14, width / 40)));
             centerText(g, "LEVEL " + offer.getCompletedLevel() + " CLEARED - CHOOSE ONE", x + width / 2,
-                    y + Math.max(52, height / 8));
+                    y + Math.max(54, height / 8));
 
             List<Rectangle> bounds = getRewardCardBounds(offer.size(), x, y, width, height);
             for (int i = 0; i < offer.getChoices().size() && i < bounds.size(); i++) {
@@ -268,7 +270,8 @@ public final class CardUI {
             if (!info.isStackable()) stackText = info.getStacks() + "/1 - NON-STACKABLE";
             g.drawString(stackText, x + pad, y + height - 26);
             g.setColor(MUTED);
-            g.drawString(info.isEquipped() ? "EQUIPPED - EFFECT ACTIVE" : "NOT EQUIPPED - INACTIVE",
+            g.drawString("STATUS " + (info.isEquipped() ? "ACTIVE" : "INACTIVE")
+                    + " - " + info.getStacks() + " COPIES OWNED",
                     x + pad, y + height - 11);
             g.setColor(TEXT);
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
@@ -338,8 +341,8 @@ public final class CardUI {
         } else {
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(8, rect.width / 22)));
             g.setColor(MUTED);
-            centerText(g, info.getStacks() + " OWNED  |  "
-                    + (info.isEquipped() ? "EQUIPPED" : "STORED"),
+            centerText(g, "OWNED " + info.getStacks() + "  |  "
+                    + (info.isEquipped() ? "ACTIVE" : "INACTIVE"),
                     rect.x + rect.width / 2, rect.y + rect.height - 13);
         }
         if (hovered) {

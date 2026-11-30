@@ -103,6 +103,7 @@ public final class Core {
 
 		gameSettings = new ArrayList<GameSettings>(LevelTable.all());
 		cardSystem.initialize();
+
 		
 		GameState gameState;
 		int startLevel = Integer.getInteger("game.startLevel", 1);
@@ -197,7 +198,8 @@ public final class Core {
 					// Award cards only after a successful clear and only when another
 					// stage remains in which the selected card can be used.
 					if (levelCleared && completedLevel < NUM_LEVELS && cardSystem.isRunning()) {
-						CardAPI.RewardOffer offer = cardSystem.api().onLevelCompleted(completedLevel);
+						CardAPI.RewardOffer offer =
+								cardSystem.onLevelCompleted(completedLevel);
 						if (offer != null) {
 							currentScreen = new CardSystemScreen(width, height, FPS, cardSystem.api(), offer);
 							LOGGER.info("Starting card reward after level " + completedLevel + ".");

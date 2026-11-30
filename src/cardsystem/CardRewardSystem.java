@@ -12,10 +12,10 @@ public final class CardRewardSystem {
     public static final int LEVEL_INTERVAL = 2;
     public static final int CHOICE_COUNT = 2;
 
-    public static final int COMMON_WEIGHT = 70;
-    public static final int RARE_WEIGHT = 23;
-    public static final int EPIC_WEIGHT = 6;
-    public static final int LEGENDARY_WEIGHT = 1;
+    public static final int COMMON_WEIGHT = 60;
+    public static final int RARE_WEIGHT = 25;
+    public static final int EPIC_WEIGHT = 10;
+    public static final int LEGENDARY_WEIGHT = 5;
 
     public static final double GRIFFIN_SECRET_CHANCE = 0.005; // 0.5% per reward slot.
     public static final double DOOM_SECRET_CHANCE = 0.001;    // 0.1% per reward slot.

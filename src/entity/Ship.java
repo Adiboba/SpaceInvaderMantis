@@ -5,6 +5,7 @@ import java.util.Set;
 
 import engine.Cooldown;
 import engine.Core;
+import cardsystem.CardAPI;
 import engine.DrawManager.SpriteType;
 
 /**
@@ -199,11 +200,44 @@ public class Ship extends Entity {
 	 * @return Checks if the bullet was shot correctly.
 	 */
 	public final boolean shoot(final Set<Bullet> bullets) {
+		return shoot(bullets, null);
+	}
+
+	/** Fires the Card System's normalized spread pattern when Triple Space Shot is active. */
+	public final boolean shoot(final Set<Bullet> bullets,
+			final CardAPI.ProjectilePattern pattern) {
 		if (this.shootingCooldown.checkFinished()) {
 			this.shootingCooldown.reset();
 			final int centerX = positionX + this.width / 2;
 			final int bulletSpeed = (int) Math.round((BULLET_SPEED
 					- this.itemBulletSpeedBonus) * this.cardProjectileSpeedMultiplier);
+			if (pattern != null && pattern.getProjectileCount() > 1) {
+				final int speedMagnitude = Math.max(1, Math.abs(bulletSpeed));
+				final int projectileWidth = Math.max(1, (int) Math.round(
+						Bullet.DEFAULT_WIDTH * this.cardProjectileSizeMultiplier));
+				final int projectileHeight = Math.max(1, (int) Math.round(
+						Bullet.DEFAULT_HEIGHT * this.cardProjectileSizeMultiplier));
+				for (CardAPI.ProjectileDirection direction : pattern.getDirections()) {
+					int vx = (int) Math.round(speedMagnitude * direction.getDirectionX());
+					int vy = (int) Math.round(speedMagnitude * direction.getDirectionY());
+					if (vx == 0 && vy == 0) vy = BULLET_SPEED;
+					Bullet projectile = BulletPool.getCustomBullet(centerX, positionY,
+							vy, projectileWidth, projectileHeight);
+					projectile.setSpeedX(vx);
+					bullets.add(projectile);
+				}
+				// Griffin's +2 bullets-per-shot stat remains additive to the spread.
+				for (int i = 0; i < this.cardAdditionalBulletsPerShot; i++) {
+					double angle = Math.toRadians(i % 2 == 0 ? -28.0 : 28.0);
+					int vx = (int) Math.round(Math.sin(angle) * speedMagnitude);
+					int vy = (int) Math.round(-Math.cos(angle) * speedMagnitude);
+					Bullet projectile = BulletPool.getCustomBullet(centerX, positionY,
+							vy, projectileWidth, projectileHeight);
+					projectile.setSpeedX(vx);
+					bullets.add(projectile);
+				}
+				return true;
+			}
 			final int bulletWidth = Math.max(1, (int) Math.round(
 					Bullet.DEFAULT_WIDTH * this.cardProjectileSizeMultiplier));
 			final int bulletHeight = Math.max(1, (int) Math.round(

@@ -12,11 +12,11 @@ Call `CardIntegration.synchronize(api, host)` after card/loadout changes, ship c
 
 ## Reward
 
-Call `cards.onLevelCompleted(completedLevel)` after level completion. At levels 2, 4, 6, 8, ... it returns two choices. Render with `CardUI`, then call `api.chooseReward(choiceIndex)` once.
+Call `cards.onLevelCompleted(completedLevel)` after level completion. At levels 2, 4, 6, 8, ... it returns two choices when the player continues to another level. The final campaign level does not show a reward screen. Render with `CardUI`, then call `api.chooseReward(choiceIndex)` once.
 
 ## Ricochet Rounds
 
-1. Create a tracker per player projectile with `api.createRicochetTracker()`; `null` means the chance roll failed or the card is not equipped.
+1. Create a tracker per player projectile with `api.createRicochetTracker()`; `null` means Ricochet Rounds is not equipped. There is no random activation roll.
 2. On the projectile's original enemy collision, call `tracker.rememberInitialHit(enemyId)`.
 3. On every bounce, provide current projectile position and candidate `CombatTarget` snapshots to `CardIntegration.selectRicochetTarget(...)` (or `tracker.selectNextTarget(...)`).
 4. The module filters dead/friendly/already-hit targets, selects the nearest valid target within `maxDistance`, records the bounce and returns the chosen target. The host changes the projectile's velocity toward that target.
@@ -66,12 +66,17 @@ The Card System handles mechanics and returns data/actions. The host still appli
 Call these after card/loadout/ship changes or read them normally; the manager invalidates its cache when state changes. The host must apply the returned values to game objects.
 
 
-## Current host integration (Phase 2)
+## Mantis host implementation
 
-The host application now owns one `CardSystem` instance in `engine.Core`. It is initialized once, started for a new run, retained when the in-memory SavedRun is continued, and ended when the run finishes, is cashed out, or is lost.
+The current Mantis game adapter connects the advanced cards to live gameplay:
 
-After a successfully cleared level, Core calls `CardAPI.onLevelCompleted(completedLevel)`. Rewards occur on completed levels 2, 4, 6, ... . The final campaign level does not open a reward because no later stage remains in the current 20-level campaign. Each offer contains two choices; the selected card is auto-equipped if a loadout slot is available.
+- Luck Blessings contributes equipped copies to the existing secret-reward eligibility and chance checks.
+- Ricochet Rounds gives every player projectile a tracker while equipped. The first eligible bounce is guaranteed; each extra equipped copy adds one bounce, up to four. Projectiles seek the nearest unhit hostile within 220 pixels after a collision, including a nonlethal hit on a multi-hit enemy and boss targets.
+- Triple Space Shot calls the module's normalized 3/4/5-direction pattern and spawns actual projectiles along those directions.
+- Laser Conversion replaces normal fire while equipped: hold the configured Shoot key to charge, release to fire a piercing beam. The charge is 3 seconds at one copy and falls by 250 ms per additional copy.
+- Lifesteal rolls once per normal or bonus-enemy defeat and restores one missing run life, capped at the standard three-life limit.
+- Necromancy creates up to three temporary allies from defeated enemies. They follow or pursue targets, attack hostiles, render as friendly ships and expire after 8 seconds.
+- Griffin Blessing applies +2 to every base-stat key supplied by Core: movement speed, firing rate and bullets per shot.
+- Doom is activated with **F** during gameplay. It consumes the equipped card and advances to the nearest future boss level (5, 10, 15 or 20).
 
-`screen.CardSystemScreen` renders the reward choice and the collection/loadout manager. The between-level `CashOutScreen` shows an eight-slot loadout preview and opens card management with the C key or the CARDS button. The screen returns to the same cash-out decision afterward.
-
-Host files touched in this phase: `engine/Core.java`, `engine/DrawManager.java`, `screen/CashOutScreen.java`, plus the new `screen/CardSystemScreen.java`. No gameplay stat, projectile, item-duration, ally, or laser effects are applied to live gameplay in this phase; those remain a later integration milestone.
+Duplicate stackable copies each occupy their own one of eight loadout slots. A copy picked while the loadout is full remains stored; opening Cards while paused allows one stored copy at a time to be equipped with Enter. Backspace removes one equipped copy at a time.

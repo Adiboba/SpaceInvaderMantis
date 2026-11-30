@@ -86,4 +86,17 @@ public final class CardLoadout {
     public void clear() {
         for (int i = 0; i < slots.length; i++) slots[i] = null;
     }
+    public int count(String cardId) {
+        if (cardId == null) return 0;
+
+        int count = 0;
+
+        for (String equippedCardId : slots) {
+            if (cardId.equals(equippedCardId)) {
+                count++;
+            }
+        }
+
+        return count;
+    }
 }

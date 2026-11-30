@@ -284,8 +284,8 @@ public final class CardSystem {
 
     private CardAPI.CardInfo toInfo(CardCatalog.CardDefinition definition) {
         int count = running ? manager.count(definition.getId()) : 0;
-        boolean equipped = running && manager.getLoadout().contains(definition.getId());
-        return new CardAPI.CardInfo(definition, count, equipped);
+        int equippedStacks = running ? manager.equippedStacks(definition.getId()) : 0;
+        return new CardAPI.CardInfo(definition, count, equippedStacks);
     }
 
     synchronized List<String> getLoadoutSlots() {
