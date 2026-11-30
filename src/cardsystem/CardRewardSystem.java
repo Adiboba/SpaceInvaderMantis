@@ -10,7 +10,7 @@ import java.util.Set;
 /** Every-second-level reward scheduler, weighted rarity rolls and Luck-gated secrets. */
 public final class CardRewardSystem {
     public static final int LEVEL_INTERVAL = 2;
-    public static final int CHOICE_COUNT = 2;
+    public static final int CHOICE_COUNT = 3;
 
     public static final int COMMON_WEIGHT = 70;
     public static final int RARE_WEIGHT = 23;
@@ -37,7 +37,7 @@ public final class CardRewardSystem {
     }
 
     /**
-     * Creates exactly two different card choices on reward levels. Repeated calls
+     * Creates up to three different card choices on reward levels. Repeated calls
      * while an offer is pending return the existing offer and do not reroll it.
      */
     public List<String> onLevelCompleted(int completedLevel, CardManager manager) {

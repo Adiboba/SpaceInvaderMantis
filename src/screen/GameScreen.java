@@ -686,30 +686,21 @@ public class GameScreen extends Screen {
 						this.ship.getPositionX() + this.ship.getWidth() / 2,
 						this.ship.getPositionY()))
 					this.screenShake.trigger();
-				boolean laserHandledInput = false;
 				long nowMillis = System.currentTimeMillis();
 				if (this.cardLaserCharge != null && this.cardLaserCharge.isEnabled()) {
-					// Laser Conversion charges automatically and fires as soon as
-					// the charge is complete; the player does not need to hold SHOOT.
-					laserHandledInput = true;
-					if (!this.cardLaserCharge.isPressed())
+					if (shootHeld) {
 						this.cardLaserCharge.press(nowMillis);
-
-					this.cardLaserChargeProgress =
-							this.cardLaserCharge.getChargeProgress(nowMillis);
-
-					if (this.cardLaserChargeProgress >= 1.0) {
-						double originX = this.ship.getPositionX()
-								+ this.ship.getWidth() / 2.0;
+						this.cardLaserChargeProgress = this.cardLaserCharge.getChargeProgress(nowMillis);
+					} else if (this.cardLaserCharge.isPressed()) {
+						this.cardLaserChargeProgress = 0.0;
+						double originX = this.ship.getPositionX() + this.ship.getWidth() / 2.0;
 						CardAPI.LaserBeam beam = this.cardLaserCharge.releaseBeam(nowMillis,
 								originX, this.ship.getPositionY(), originX,
 								SEPARATION_LINE_HEIGHT, 900.0, 18.0, 1.5);
-						this.cardLaserChargeProgress = 0.0;
-						if (beam != null)
-							fireCardLaser(beam);
+						if (beam != null) fireCardLaser(beam);
 					}
 				}
-				if (shootHeld && !chanting && !laserHandledInput) {
+				if (shootHeld && !chanting) {
 					// Generate one normalized direction per Triple Space Shot projectile.
 					int bulletsBefore = this.bullets.size();
 					Set<Bullet> bulletsBeforeSet = new HashSet<Bullet>(this.bullets);

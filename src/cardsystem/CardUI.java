@@ -147,7 +147,7 @@ public final class CardUI {
         return null;
     }
 
-    /** Draws the two-choice reward screen in the compact pixel-art style. */
+    /** Draws the reward choices in the compact pixel-art style. */
     public List<Rectangle> drawRewardScreen(Graphics2D graphics, CardAPI.RewardOffer offer,
             int x, int y, int width, int height, int hoveredChoice) {
         if (graphics == null || offer == null) return Collections.emptyList();

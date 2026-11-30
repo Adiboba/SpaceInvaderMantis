@@ -31,7 +31,7 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 ## Reward schedule and rarity
 
 - Rewards occur at completed levels 2, 4, 6, 8, ... while another level remains
-- Each reward contains two different choices; select one.
+- Each reward contains up to three different choices; select one.
 - The eight-slot loadout uses one slot per equipped copy. Duplicate cards appear in separate slots, and only equipped copies count toward effects and Luck.
 - Each choice rolls: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
 - Secret chances are checked separately before standard rarity selection.
