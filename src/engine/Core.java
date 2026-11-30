@@ -27,6 +27,7 @@ import screen.ShopScreen;
 import screen.ShipSelectScreen;
 import screen.TitleScreen;
 import screen.TutorialScreen;
+import screen.CardRewardScreen;
 
 /**
  * Implements core game logic.
@@ -201,7 +202,7 @@ public final class Core {
 						CardAPI.RewardOffer offer =
 								cardSystem.onLevelCompleted(completedLevel);
 						if (offer != null) {
-							currentScreen = new CardSystemScreen(width, height, FPS, cardSystem.api(), offer);
+							currentScreen = new CardRewardScreen(width, height, FPS, cardSystem.api(), offer);
 							LOGGER.info("Starting card reward after level " + completedLevel + ".");
 							frame.setScreen(currentScreen);
 							LOGGER.info("Closing card reward screen.");

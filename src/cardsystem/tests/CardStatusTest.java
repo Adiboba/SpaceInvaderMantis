@@ -5,7 +5,6 @@ import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.util.Random;
 
 public final class CardStatusTest {
@@ -30,10 +29,10 @@ public final class CardStatusTest {
 
         BufferedImage canvas = new BufferedImage(540, 720, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
-        CardAPI.RewardOffer offer = api.onLevelCompleted(2);
+        CardAPI.RewardOffer offer = system.onLevelCompleted(2);
         CardTestSupport.check(offer != null && offer.size() == 2, "reward offer can be rendered");
         cardsystem.CardUI ui = new cardsystem.CardUI();
-        ui.loadAssets(new File("."));
+        ui.loadAssets();
         int artworkLoaded = 0;
         for (CardAPI.CardInfo card : api.getLibrary()) {
             if (ui.hasArtwork(card.getId())) artworkLoaded++;

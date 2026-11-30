@@ -12,20 +12,22 @@ public final class CardRewardTest {
         system.initialize();
         system.startRun(CardAPI.ShipProfile.empty("standard", "Standard"));
         CardAPI api = system.api();
-        CardTestSupport.check(api.onLevelCompleted(1) == null, "level one has no reward");
-        CardAPI.RewardOffer level2 = api.onLevelCompleted(2);
-        CardTestSupport.check(level2 != null, "level two grants the first reward");
+        CardTestSupport.check(system.onLevelCompleted(1) == null, "level one has no reward");
+        CardAPI.RewardOffer level2 = system.onLevelCompleted(2);
+        CardTestSupport.check(level2 != null, "level two grants reward");
         CardTestSupport.check(level2.size() == 2, "reward offers exactly two choices");
         CardTestSupport.check(!level2.getChoices().get(0).getId().equals(level2.getChoices().get(1).getId()),
                 "same card is not offered twice in one reward");
-        CardTestSupport.check(api.onLevelCompleted(2).size() == 2, "pending reward is not rerolled");
+        CardTestSupport.check(system.onLevelCompleted(2).size() == 2, "pending reward is not rerolled");
         CardTestSupport.check(api.chooseReward(0), "player can choose first reward");
         CardTestSupport.check(api.getPendingReward() == null, "choosing clears pending reward");
-        CardTestSupport.check(api.onLevelCompleted(2) == null, "same completed level cannot grant twice");
-        CardTestSupport.check(api.onLevelCompleted(3) == null, "odd level three has no reward");
-        CardTestSupport.check(api.onLevelCompleted(4) != null, "level four grants reward");
-        CardTestSupport.check(api.onLevelCompleted(5) == null, "odd level five has no reward");
-        CardTestSupport.check(api.onLevelCompleted(6) != null, "level six grants reward");
+        CardTestSupport.check(system.onLevelCompleted(2) == null, "same completed level cannot grant twice");
+        CardTestSupport.check(system.onLevelCompleted(3) == null, "level three has no reward");
+        CardAPI.RewardOffer level4 = system.onLevelCompleted(4);
+        CardTestSupport.check(level4 != null && level4.size() == 2, "level four grants two choices");
+        CardTestSupport.check(api.chooseReward(1), "player can choose second reward");
+        CardTestSupport.check(system.onLevelCompleted(5) == null, "level five has no reward");
+        CardTestSupport.check(system.onLevelCompleted(6) != null, "level six grants reward");
         CardTestSupport.check(!api.chooseReward(99), "invalid reward choice is rejected");
 
         CardTestSupport.check(CardRewardSystem.rollStandardRarity(0) == CardCatalog.Rarity.COMMON,
@@ -73,12 +75,25 @@ public final class CardRewardTest {
         fullApi.unequip(7);
         fullApi.equip(CardCatalog.LUCK_BLESSINGS, 7);
         fullApi.grantCard(CardCatalog.LUCK_BLESSINGS);
+        CardTestSupport.check(fullApi.getLuckLevel() == 1,
+                "a stored duplicate Luck copy does not increase equipped Luck level");
+        fullApi.unequip(6);
+        fullApi.equip(CardCatalog.LUCK_BLESSINGS, 6);
         CardTestSupport.check(fullApi.getLuckLevel() == 2,
-                "equipped Luck stack count is used for secret eligibility");
+                "two equipped Luck copies count separately for secret eligibility");
         CardTestSupport.check(CardRewardSystem.isSecretEligible(CardCatalog.GRIFFIN_BLESSING,
                 fullApi.getLuckLevel()), "equipped Luck unlocks Griffin probability");
         fullSystem.endRun();
         system.endRun();
+
+        CardSystem lateRunSystem = new CardSystem(new Random(20));
+        lateRunSystem.initialize();
+        lateRunSystem.startRun(CardAPI.ShipProfile.empty("standard", "Standard"));
+        CardTestSupport.check(lateRunSystem.onLevelCompleted(17) == null,
+                "level seventeen has no reward");
+        CardTestSupport.check(lateRunSystem.onLevelCompleted(18) != null,
+                "level eighteen follows the even-level reward schedule");
+        lateRunSystem.endRun();
         CardTestSupport.print("CardRewardTest");
     }
 }

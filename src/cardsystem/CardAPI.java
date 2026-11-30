@@ -14,11 +14,6 @@ public final class CardAPI {
 
     CardAPI(CardSystem system) { this.system = system; }
 
-    /** Forwards completed-level reward events through the public API facade. */
-    public RewardOffer onLevelCompleted(int completedLevel) {
-        return system.onLevelCompleted(completedLevel);
-    }
-
     public boolean isInitialized() { return system.isInitialized(); }
     public boolean isRunning() { return system.isRunning(); }
     public boolean isReady() { return system.isReady(); }

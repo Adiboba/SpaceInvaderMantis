@@ -32,9 +32,11 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 
 - Rewards occur at completed levels 2, 4, 6, 8, ... while another level remains
 - Each reward contains two different choices; select one.
+- The eight-slot loadout uses one slot per equipped copy. Duplicate cards appear in separate slots, and only equipped copies count toward effects and Luck.
 - Each choice rolls: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
 - Secret chances are checked separately before standard rarity selection.
 - The standard rarity distribution is independent of the secret-card checks.
+- Doom uses the configurable **Activate Doom** key binding (default F).
 
 ## Advanced mechanics
 
@@ -81,4 +83,4 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 
 ## Temporary artwork
 
-All 14 current card IDs have temporary pixel-art PNG icons in `assets/icons/`. The images are placeholders and can be swapped through `assets/card-art.properties` without changing the Java definitions or effect logic.
+All 14 current card IDs have temporary pixel-art PNG icons packaged in `res/cardsystem/assets/icons/`. The images are placeholders and can be swapped through `assets/card-art.properties` without changing the Java definitions or effect logic.

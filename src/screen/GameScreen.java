@@ -6,7 +6,6 @@ import java.awt.Font;
 import java.awt.BasicStroke;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
-import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HashMap;
@@ -196,6 +195,8 @@ public class GameScreen extends Screen {
 	private engine.WarpIn warpIn;
 	/** Bonus enemy ship that appears sometimes. */
 	private EnemyShip enemyShipSpecial;
+	/** Prevents the same special ship kill from being awarded by multiple sources. */
+	private boolean specialShipDefeatProcessed;
 	/** Minimum time between bonus ship appearances. */
 	private Cooldown enemyShipSpecialCooldown;
 	/** Time until bonus ship explosion disappears. */
@@ -399,7 +400,7 @@ public class GameScreen extends Screen {
 					  final int width, final int height, final int fps) {
 		super(width, height, fps);
 		this.cardUI = new CardUI();
-		this.cardUI.loadAssets(new File("src/cardsystem"));
+		this.cardUI.loadAssets();
 
 		this.gameSettings = gameSettings;
 		this.bonusLife = bonusLife;
@@ -456,6 +457,7 @@ public class GameScreen extends Screen {
 		this.ship.setShapeSprite(shape == null ? null : shape.getSprite());
 		// Appears each 10-30 seconds.
 		this.enemyShipSpecial = null;
+		this.specialShipDefeatProcessed = false;
 		this.enemyShipSpecialCooldown = Core.getVariableCooldown(
 				BONUS_SHIP_INTERVAL, BONUS_SHIP_VARIANCE);
 		this.enemyShipSpecialCooldown.reset();
@@ -629,7 +631,7 @@ public class GameScreen extends Screen {
 			return;
 		}
 
-		boolean doomDown = inputManager.isKeyDown(KeyEvent.VK_F);
+		boolean doomDown = inputManager.isKeyDown(this.keyBindings.getKey(KeyBindings.Action.DOOM));
 		boolean newDoomPress = doomDown && !this.doomKeyWasDown;
 		this.doomKeyWasDown = doomDown;
 		CardAPI.CardInfo doomCard = cardApi.getCard("doom");
@@ -687,17 +689,24 @@ public class GameScreen extends Screen {
 				boolean laserHandledInput = false;
 				long nowMillis = System.currentTimeMillis();
 				if (this.cardLaserCharge != null && this.cardLaserCharge.isEnabled()) {
+					// Laser Conversion charges automatically and fires as soon as
+					// the charge is complete; the player does not need to hold SHOOT.
 					laserHandledInput = true;
-					if (shootHeld) {
+					if (!this.cardLaserCharge.isPressed())
 						this.cardLaserCharge.press(nowMillis);
-						this.cardLaserChargeProgress = this.cardLaserCharge.getChargeProgress(nowMillis);
-					} else if (this.cardLaserCharge.isPressed()) {
-						this.cardLaserChargeProgress = 0.0;
-						double originX = this.ship.getPositionX() + this.ship.getWidth() / 2.0;
+
+					this.cardLaserChargeProgress =
+							this.cardLaserCharge.getChargeProgress(nowMillis);
+
+					if (this.cardLaserChargeProgress >= 1.0) {
+						double originX = this.ship.getPositionX()
+								+ this.ship.getWidth() / 2.0;
 						CardAPI.LaserBeam beam = this.cardLaserCharge.releaseBeam(nowMillis,
 								originX, this.ship.getPositionY(), originX,
 								SEPARATION_LINE_HEIGHT, 900.0, 18.0, 1.5);
-						if (beam != null) fireCardLaser(beam);
+						this.cardLaserChargeProgress = 0.0;
+						if (beam != null)
+							fireCardLaser(beam);
 					}
 				}
 				if (shootHeld && !chanting && !laserHandledInput) {
@@ -733,6 +742,7 @@ public class GameScreen extends Screen {
 			if (this.enemyShipSpecial == null
 					&& this.enemyShipSpecialCooldown.checkFinished()) {
 				this.enemyShipSpecial = new EnemyShip();
+				this.specialShipDefeatProcessed = false;
 				this.enemyShipSpecialCooldown.reset();
 				this.logger.info("A special ship appears");
 			}
@@ -1334,7 +1344,8 @@ public class GameScreen extends Screen {
 		if (doom != null && doom.isEquipped() && !this.levelFinished) {
 			graphics.setColor(new Color(235, 170, 190));
 			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
-			graphics.drawString("F: ACTIVATE DOOM", this.width - 154, 94);
+			graphics.drawString(this.keyBindings.keyName(KeyBindings.Action.DOOM)
+                    + ": ACTIVATE DOOM", this.width - 154, 94);
 		}
 	}
 
@@ -1624,24 +1635,9 @@ public class GameScreen extends Screen {
 				if (this.enemyShipSpecial != null
 						&& !this.enemyShipSpecial.isDestroyed()
 						&& checkCollision(bullet, this.enemyShipSpecial)) {
-					addCardAdjustedScore(this.items.scoreFor(this.enemyShipSpecial.getPointValue())); // score boost (Team CS)
-					this.shipsDestroyed++;
-					spawnSparkles(this.enemyShipSpecial); // AUTHORED BY: VFX TEAM (Effection)
-					this.enemyShipSpecial.destroy();
-					this.screenShake.trigger();
-					// Bonus points popup. AUTHORED BY: VFX TEAM (Effection)
-					this.pointsEffect.spawnBonus(
-							this.enemyShipSpecial.getPositionX() + this.enemyShipSpecial.getWidth() / 2,
-							this.enemyShipSpecial.getPositionY() + this.enemyShipSpecial.getHeight() / 2,
-							this.enemyShipSpecial.getPointValue());
-					queueScoreBoostPopup(this.enemyShipSpecial, true); // Item System (Team CS)
-					dropCoin(this.enemyShipSpecial, BONUS_COIN_VALUE);
-					this.items.onEnemyDefeated(this.enemyShipSpecial, true);
-					applyCardEnemyDefeatEffects(this.enemyShipSpecial);
-					showUnlockedAchievement(Core.getAchievementManager()
-							.recordEnemyDefeated());
-					this.enemyShipSpecialExplosionCooldown.reset();
-					if (!tryCardRicochet(bullet, this.enemyShipSpecial)) recyclable.add(bullet);
+					EnemyShip special = this.enemyShipSpecial;
+					defeatSpecialShip(special);
+					if (!tryCardRicochet(bullet, special)) recyclable.add(bullet);
 				}
 				// Bonus meteor: only player bullets hit it. VFX TEAM (Effection)
 				if (!recyclable.contains(bullet) && this.meteors.tryHit(bullet))
@@ -1660,6 +1656,10 @@ public class GameScreen extends Screen {
 	 * Set B slash (SCRUM-84).
 	 */
 	private void defeatEnemy(final EnemyShip enemyShip) {
+		if (enemyShip == this.enemyShipSpecial) {
+			defeatSpecialShip(enemyShip);
+			return;
+		}
 		int itemAdjustedScore = this.items.scoreFor(enemyShip.getPointValue());
 		addCardAdjustedScore(itemAdjustedScore);
 		this.shipsDestroyed++;
@@ -1681,6 +1681,32 @@ public class GameScreen extends Screen {
 		applyCardEnemyDefeatEffects(enemyShip);
 		showUnlockedAchievement(Core.getAchievementManager()
 				.recordEnemyDefeated());
+	}
+
+	/**
+	 * Handles a special-ship kill from bullets, Laser Conversion or Necromancy.
+	 * The one-shot guard prevents duplicate score, drops and achievement credit
+	 * when multiple attack sources resolve against the same ship in one frame.
+	 */
+	private void defeatSpecialShip(final EnemyShip special) {
+		if (special == null || special != this.enemyShipSpecial
+				|| this.specialShipDefeatProcessed) return;
+		this.specialShipDefeatProcessed = true;
+		addCardAdjustedScore(this.items.scoreFor(special.getPointValue()));
+		this.shipsDestroyed++;
+		spawnSparkles(special);
+		special.destroy();
+		this.screenShake.trigger();
+		this.pointsEffect.spawnBonus(
+				special.getPositionX() + special.getWidth() / 2,
+				special.getPositionY() + special.getHeight() / 2,
+				special.getPointValue());
+		queueScoreBoostPopup(special, true);
+		dropCoin(special, BONUS_COIN_VALUE);
+		this.items.onEnemyDefeated(special, true);
+		applyCardEnemyDefeatEffects(special);
+		showUnlockedAchievement(Core.getAchievementManager().recordEnemyDefeated());
+		this.enemyShipSpecialExplosionCooldown.reset();
 	}
 
 	/** Applies Score Matrix to all score earned from enemy and boss hits. */
@@ -1814,14 +1840,7 @@ public class GameScreen extends Screen {
 			if (enemyShip != null && enemyShip.takeDamage(
 						Math.max(1, (int) Math.round(beam.getDamageMultiplier())))) {
 				if (enemyShip == this.enemyShipSpecial) {
-					addCardAdjustedScore(this.items.scoreFor(enemyShip.getPointValue()));
-					this.shipsDestroyed++;
-					spawnSparkles(enemyShip);
-					enemyShip.destroy();
-					dropCoin(enemyShip, BONUS_COIN_VALUE);
-					this.items.onEnemyDefeated(enemyShip, true);
-					applyCardEnemyDefeatEffects(enemyShip);
-					this.enemyShipSpecialExplosionCooldown.reset();
+					defeatSpecialShip(enemyShip);
 				} else {
 					defeatEnemy(enemyShip);
 				}

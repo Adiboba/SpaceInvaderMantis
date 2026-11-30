@@ -77,6 +77,11 @@ The current Mantis game adapter connects the advanced cards to live gameplay:
 - Lifesteal rolls once per normal or bonus-enemy defeat and restores one missing run life, capped at the standard three-life limit.
 - Necromancy creates up to three temporary allies from defeated enemies. They follow or pursue targets, attack hostiles, render as friendly ships and expire after 8 seconds.
 - Griffin Blessing applies +2 to every base-stat key supplied by Core: movement speed, firing rate and bullets per shot.
-- Doom is activated with **F** during gameplay. It consumes the equipped card and advances to the nearest future boss level (5, 10, 15 or 20).
+- Doom is activated with the configurable **Activate Doom** control (default F) during gameplay. It consumes the equipped card and advances to the nearest future boss level (5, 10, 15 or 20).
 
 Duplicate stackable copies each occupy their own one of eight loadout slots. A copy picked while the loadout is full remains stored; opening Cards while paused allows one stored copy at a time to be equipped with Enter. Backspace removes one equipped copy at a time.
+
+
+## Persistence contract
+
+Card state is intentionally run-only and remains in memory across level transitions. It is not written to the Continue save; restarting the application and resuming a run therefore starts without the previous card collection, loadout or effects.

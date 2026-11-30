@@ -1,5 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
+$projectRoot = Split-Path -Parent (Split-Path -Parent $root)
+$resources = Join-Path $projectRoot 'res'
 $build = Join-Path $root '.test-build'
 $pushedLocation = $false
 if (Test-Path $build) { Remove-Item $build -Recurse -Force }
@@ -15,7 +17,7 @@ try {
     $pushedLocation = $true
     foreach ($suite in $suites) {
         Write-Host "=== $suite ==="
-        & java -Djava.awt.headless=true -cp $build "cardsystem.tests.$suite"
+        & java -Djava.awt.headless=true -cp "$build;$resources" "cardsystem.tests.$suite"
         if ($LASTEXITCODE -ne 0) { throw "$suite failed." }
     }
 } finally {

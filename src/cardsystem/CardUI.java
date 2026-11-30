@@ -38,6 +38,11 @@ public final class CardUI {
 
     public CardUI() { }
 
+    /** Loads card artwork packaged under res/cardsystem/assets on the classpath. */
+    public void loadAssets() {
+        loadAssets(null);
+    }
+
     /** Loads icon mappings and images once. Missing files fall back to generated icons. */
     public void loadAssets(File cardsystemDirectory) {
         iconCache.clear();
@@ -122,7 +127,8 @@ public final class CardUI {
         File current = start;
         while (current != null) {
             candidates.add(current);
-            candidates.add(new File(current, "src/cardsystem"));
+            // Prefer packaged resources; do not depend on src/ paths at runtime.
+            candidates.add(new File(current, "res/cardsystem"));
             candidates.add(new File(current, "cardsystem"));
             candidates.add(new File(current, "src/main/resources/cardsystem"));
             candidates.add(new File(current, "src/main/resources"));
@@ -173,32 +179,53 @@ public final class CardUI {
     }
 
     /** Draws a card collection grid. The host owns paging and click handling. */
+
+    /** Draws a card collection grid. The host owns paging and click handling. */
     public List<Rectangle> drawCollection(Graphics2D graphics, List<CardAPI.CardInfo> cards,
-            int x, int y, int width, int height, int columns, int hoveredIndex) {
-        if (graphics == null || cards == null || columns < 1) return Collections.emptyList();
+                                          int x, int y, int width, int height, int columns, int hoveredIndex) {
+        if (graphics == null || cards == null || columns < 1)
+            return Collections.emptyList();
+
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             configure(g);
             g.setColor(BACKGROUND);
             g.fillRect(x, y, width, height);
+
             int rows = Math.max(1, (cards.size() + columns - 1) / columns);
             int gap = 10;
-            int cardWidth = Math.max(72, (width - gap * (columns + 1)) / columns);
-            int cardHeight = Math.max(105, (height - gap * (rows + 1)) / rows);
+
+            int cardWidth = Math.max(72,
+                    (width - gap * (columns + 1)) / columns);
+
+            // Keep collection cards compact instead of stretching them
+            // to fill the entire available vertical space.
+            int availableHeight = (height - gap * (rows + 1)) / rows;
+            int cardHeight = Math.min(220, availableHeight);
+            cardHeight = Math.max(105, cardHeight);
+
             List<Rectangle> bounds = new ArrayList<Rectangle>();
+
             for (int i = 0; i < cards.size(); i++) {
                 int col = i % columns;
                 int row = i / columns;
-                Rectangle rect = new Rectangle(x + gap + col * (cardWidth + gap),
-                        y + gap + row * (cardHeight + gap), cardWidth, cardHeight);
+
+                Rectangle rect = new Rectangle(
+                        x + gap + col * (cardWidth + gap),
+                        y + gap + row * (cardHeight + gap),
+                        cardWidth,
+                        cardHeight);
+
                 bounds.add(rect);
                 drawCard(g, cards.get(i), rect, i == hoveredIndex, false);
             }
+
             return Collections.unmodifiableList(bounds);
         } finally {
             g.dispose();
         }
     }
+
 
     /** Draws a loadout strip; eight slots are shown even when empty. */
     public List<Rectangle> drawLoadout(Graphics2D graphics, List<String> slotIds,
@@ -270,8 +297,8 @@ public final class CardUI {
             if (!info.isStackable()) stackText = info.getStacks() + "/1 - NON-STACKABLE";
             g.drawString(stackText, x + pad, y + height - 26);
             g.setColor(MUTED);
-            g.drawString("STATUS " + (info.isEquipped() ? "ACTIVE" : "INACTIVE")
-                    + " - " + info.getStacks() + " COPIES OWNED",
+            g.drawString("EQUIPPED " + info.getEquippedStacks() + "/" + info.getStacks()
+                    + " COPIES - " + (info.isEquipped() ? "ACTIVE" : "INACTIVE"),
                     x + pad, y + height - 11);
             g.setColor(TEXT);
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
@@ -341,8 +368,8 @@ public final class CardUI {
         } else {
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(8, rect.width / 22)));
             g.setColor(MUTED);
-            centerText(g, "OWNED " + info.getStacks() + "  |  "
-                    + (info.isEquipped() ? "ACTIVE" : "INACTIVE"),
+            centerText(g, "OWNED " + info.getStacks() + "  |  EQUIPPED "
+                    + info.getEquippedStacks(),
                     rect.x + rect.width / 2, rect.y + rect.height - 13);
         }
         if (hovered) {
