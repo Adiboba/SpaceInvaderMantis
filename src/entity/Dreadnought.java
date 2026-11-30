@@ -90,6 +90,12 @@ public class Dreadnought extends Entity implements Boss {
 	private static final int BULLET_SPEED = 5;
 	private static final int MIN_SHOT_INTERVAL = 700;
 
+	/**
+	 * After a laser or missile hits, they cannot hit again for this long: the
+	 * ship explodes for 1 s, then gets 1 s to move before the next hit counts.
+	 */
+	static final int PLAYER_GRACE_TIME = 2000;
+
 	/** Overload pause between phase 1 and phase 2. */
 	static final int TRANSITION_TIME = 1400;
 
@@ -134,6 +140,8 @@ public class Dreadnought extends Entity implements Boss {
 
 	private final List<Missile> missiles = new ArrayList<Missile>();
 	private boolean leftPortNext = true;
+	/** When a laser or missile last hit the player; 0 = never. */
+	private long playerHitAt = 0;
 
 	/** A homing missile, moved and drawn by the boss itself. */
 	private static final class Missile {
@@ -387,8 +395,8 @@ public class Dreadnought extends Entity implements Boss {
 
 	@Override
 	public final boolean hitsPlayer(final Entity ship) {
-		if (this.destroyed)
-			return false;
+		if (this.destroyed || System.currentTimeMillis() - this.playerHitAt < PLAYER_GRACE_TIME)
+			return false; // missiles fly through a ship that was just hit
 		int left = ship.getPositionX();
 		int top = ship.getPositionY();
 		int width = ship.getWidth();
@@ -407,6 +415,8 @@ public class Dreadnought extends Entity implements Boss {
 			for (double slope : beamSlopes())
 				if (beamHits(slope, left, top, width, height))
 					hit = true;
+		if (hit)
+			this.playerHitAt = System.currentTimeMillis();
 		return hit;
 	}
 

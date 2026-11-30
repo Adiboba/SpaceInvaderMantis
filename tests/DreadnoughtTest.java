@@ -56,6 +56,14 @@ public final class DreadnoughtTest {
 		Thread.sleep(3);
 	}
 
+	/** Checks a hit with the after-hit grace time cleared, so checks don't affect each other. */
+	private static boolean hits(final Dreadnought boss, final Entity ship) throws Exception {
+		Field at = Dreadnought.class.getDeclaredField("playerHitAt");
+		at.setAccessible(true);
+		at.setLong(boss, 0L);
+		return boss.hitsPlayer(ship);
+	}
+
 	private static String laser(final Object boss) throws Exception {
 		return get(boss, "laser").toString();
 	}
@@ -97,7 +105,7 @@ public final class DreadnoughtTest {
 		Entity under = shipAt(lensX(boss), HEIGHT - 40);
 		Entity aside = shipAt(lensX(boss) + 60, HEIGHT - 40);
 		check(laser(boss).equals("WARNING"), "a laser starts with a warning");
-		check(!boss.hitsPlayer(under), "the warning line does not hurt");
+		check(!hits(boss, under), "the warning line does not hurt");
 		int x = boss.getPositionX();
 		boss.moveBoss(WIDTH, HEIGHT, SETTINGS);
 		check(boss.getPositionX() == x, "the boss holds still while aiming");
@@ -109,14 +117,15 @@ public final class DreadnoughtTest {
 		finish(boss, "laserStepCooldown");
 		boss.shoot(bullets, SETTINGS);
 		check(laser(boss).equals("FIRING"), "the warning turns into the beam");
-		check(boss.hitsPlayer(under), "the beam hits a ship below the lens");
-		check(!boss.hitsPlayer(aside), "the beam misses a ship 60 px to the side");
-		check(!boss.hitsPlayer(shipAt(lensX(boss), lensY(boss) - 30)),
+		check(hits(boss, under), "the beam hits a ship below the lens");
+		check(!boss.hitsPlayer(under), "no second hit right after one: the ship gets a grace time");
+		check(!hits(boss, aside), "the beam misses a ship 60 px to the side");
+		check(!hits(boss, shipAt(lensX(boss), lensY(boss) - 30)),
 				"nothing above the lens is hit");
 		finish(boss, "laserStepCooldown");
 		boss.shoot(bullets, SETTINGS);
 		check(laser(boss).equals("IDLE"), "the beam ends on its timer");
-		check(!boss.hitsPlayer(under), "no hit after the beam ends");
+		check(!hits(boss, under), "no hit after the beam ends");
 
 		// 4. The wait between lasers is 2 to 3 seconds, 1.5 to 2.3 in phase 2.
 		check(constant("LASER_INTERVAL").getInt(null) - constant("LASER_VARIANCE").getInt(null) == 2000
@@ -151,7 +160,7 @@ public final class DreadnoughtTest {
 		check(missiles.size() == 2, "at most 2 missiles fly at once in phase 1");
 		double mx = (Double) get(missile, "x");
 		double my = (Double) get(missile, "y");
-		check(shooter.hitsPlayer(shipAt((int) mx, (int) my)), "a missile hits the ship it touches");
+		check(hits(shooter, shipAt((int) mx, (int) my)), "a missile hits the ship it touches");
 		check(missiles.size() == 1, "a missile that hits is used up");
 		for (int i = 0; i < 400; i++)
 			call(shooter, "moveMissiles");
@@ -178,10 +187,10 @@ public final class DreadnoughtTest {
 		int lx = lensX(tough);
 		int ly = lensY(tough);
 		int below = 300;
-		check(tough.hitsPlayer(shipAt(lx, ly + below)), "the middle beam still hits");
-		check(tough.hitsPlayer(shipAt((int) (lx + 0.4 * below), ly + below)), "the right beam hits");
-		check(tough.hitsPlayer(shipAt((int) (lx - 0.4 * below), ly + below)), "the left beam hits");
-		check(!tough.hitsPlayer(shipAt((int) (lx + 0.2 * below), ly + below)),
+		check(hits(tough, shipAt(lx, ly + below)), "the middle beam still hits");
+		check(hits(tough, shipAt((int) (lx + 0.4 * below), ly + below)), "the right beam hits");
+		check(hits(tough, shipAt((int) (lx - 0.4 * below), ly + below)), "the left beam hits");
+		check(!hits(tough, shipAt((int) (lx + 0.2 * below), ly + below)),
 				"there is a gap between beams");
 		call(tough, "launchMissile");
 		call(tough, "launchMissile");
@@ -206,7 +215,7 @@ public final class DreadnoughtTest {
 			tough.manageCollisionsBoss(null);
 		check(tough.manageCollisionsBoss(null) > 300 && tough.isDestroyed(),
 				"the last hit destroys the boss with a bonus");
-		check(!tough.hitsPlayer(shipAt(lx, ly + below)), "a destroyed boss hurts no one");
+		check(!hits(tough, shipAt(lx, ly + below)), "a destroyed boss hurts no one");
 
 		// 10. Pausing keeps the timers still.
 		Dreadnought paused = boss();
