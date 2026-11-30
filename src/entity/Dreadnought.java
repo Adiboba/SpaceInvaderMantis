@@ -32,7 +32,7 @@ import engine.GameSettings;
 public class Dreadnought extends Entity implements Boss {
 
 	/** Health points of the whole fight. */
-	public static final int MAX_HP = 60;
+	public static final int MAX_HP = 90;
 	/** Phase 2 starts at or below this much health. */
 	public static final int PHASE_TWO_HP = MAX_HP / 2;
 	/** Points for each hit and for the kill. */
@@ -65,7 +65,7 @@ public class Dreadnought extends Entity implements Boss {
 	static final int LASER_WARNING_TIME = 900;
 	static final int LASER_FIRE_TIME = 550;
 	/** Half the width of the deadly part of a beam. */
-	private static final int BEAM_HALF_WIDTH = 8;
+	private static final int BEAM_HALF_WIDTH = 16;
 	/** Phase 2 side beams lean this much sideways per pixel down (about 22 degrees). */
 	private static final double FAN_SLOPE = 0.4;
 	private static final int WARNING_BLINK = 90;
@@ -482,7 +482,7 @@ public class Dreadnought extends Entity implements Boss {
 			Color aim = (now / WARNING_BLINK) % 2 == 0 ? WARNING_COLOR : WARNING_DIM;
 			for (double slope : beamSlopes())
 				drawManager.drawBeam(x0, y0, (int) Math.round(x0 + slope * length),
-						this.screenHeight, 2f, aim);
+						this.screenHeight, 3f, aim);
 			int glow = 4 + (int) (now / 60 % 4) * 2;
 			drawManager.fillBox(x0 - glow, y0 - glow / 2, 2 * glow, glow, WARNING_COLOR);
 			drawManager.fillBox(x0 - 2, y0 - 1, 4, 3, BEAM_CORE);
@@ -490,9 +490,9 @@ public class Dreadnought extends Entity implements Boss {
 			float flicker = (now / 40) % 2 == 0 ? 0f : 2f;
 			for (double slope : beamSlopes()) {
 				int x1 = (int) Math.round(x0 + slope * length);
-				drawManager.drawBeam(x0, y0, x1, this.screenHeight, 26f + flicker, BEAM_GLOW);
+				drawManager.drawBeam(x0, y0, x1, this.screenHeight, 4f * BEAM_HALF_WIDTH - 4f + flicker, BEAM_GLOW);
 				drawManager.drawBeam(x0, y0, x1, this.screenHeight, 2f * BEAM_HALF_WIDTH, BEAM_BODY);
-				drawManager.drawBeam(x0, y0, x1, this.screenHeight, 5f + flicker, BEAM_CORE);
+				drawManager.drawBeam(x0, y0, x1, this.screenHeight, BEAM_HALF_WIDTH * 0.6f + flicker, BEAM_CORE);
 			}
 		}
 		for (Missile m : this.missiles) {
