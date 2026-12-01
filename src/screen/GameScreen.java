@@ -435,7 +435,7 @@ public class GameScreen extends Screen {
 		super.initialize();
 		this.itemsUsedAtLevelStart =
 				Core.getAchievementManager().getTotalItemsUsed();
-		SoundManager.getInstance().playBgm(Sound.BGM_GAME);
+		SoundManager.getInstance().playBgm(levelBgm());
 
 		// Initialize the player in both boss and normal stages.
 		this.ship = new Ship(this.width / 2, this.height - 42,
@@ -1173,7 +1173,26 @@ public class GameScreen extends Screen {
 		this.pauseStartedAt = 0;
 		this.countdownPaused = false;
 	}
-
+    /**
+     * Picks the background music for the current level: one theme per boss,
+     * the normal game music otherwise.
+     *
+     * @return Music track for this level.
+     */
+    private Sound levelBgm() {
+        if (engine.BossIntro.forLevel(this.level) == null)
+            return Sound.BGM_GAME;
+        switch (this.level) {
+            case 5:
+                return Sound.BGM_BOSS_1;
+            case 15:
+                return Sound.BGM_BOSS_2;
+            case 20:
+                return Sound.BGM_BOSS_3;
+            default:
+                return Sound.BGM_BOSS_4;
+        }
+    }
 	/**
 	 * Builds the boss of a boss level (SCRUM-93): stage 5 mid boss, stage 10
 	 * final boss, stage 15 Hive Warden and stage 20 reviving final boss.

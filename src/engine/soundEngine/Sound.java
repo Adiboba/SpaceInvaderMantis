@@ -74,6 +74,14 @@ public enum Sound {
 	BGM_TITLE("sounds/bgm_title.wav", Category.BGM),
 	/** Background music played during a run. */
 	BGM_GAME("sounds/bgm_game.wav", Category.BGM),
+    /** Background music for Level 5 boss. */
+    BGM_BOSS_1("sounds/boss_placeholder.wav",Category.BGM),
+    /** Background music for Level 10 boss. */
+    BGM_BOSS_2("sounds/boss_placeholder.wav",Category.BGM),
+    /** Background music for Level 15 boss. */
+    BGM_BOSS_3("sounds/boss_placeholder.wav",Category.BGM),
+    /** Background music for Level 20 boss. */
+    BGM_BOSS_4("sounds/boss_placeholder.wav",Category.BGM),
 	/** Background music of the shop and other menus. */
 	BGM_MENU("sounds/bgm_menu.wav", Category.BGM);
 
