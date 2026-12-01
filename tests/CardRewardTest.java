@@ -15,16 +15,16 @@ public final class CardRewardTest {
         CardTestSupport.check(system.onLevelCompleted(1) == null, "level one has no reward");
         CardAPI.RewardOffer level2 = system.onLevelCompleted(2);
         CardTestSupport.check(level2 != null, "level two grants reward");
-        CardTestSupport.check(level2.size() == 2, "reward offers exactly two choices");
+        CardTestSupport.check(level2.size() == 3, "reward offers exactly three choices");
         CardTestSupport.check(!level2.getChoices().get(0).getId().equals(level2.getChoices().get(1).getId()),
                 "same card is not offered twice in one reward");
-        CardTestSupport.check(system.onLevelCompleted(2).size() == 2, "pending reward is not rerolled");
+        CardTestSupport.check(system.onLevelCompleted(2).size() == 3, "pending reward is not rerolled");
         CardTestSupport.check(api.chooseReward(0), "player can choose first reward");
         CardTestSupport.check(api.getPendingReward() == null, "choosing clears pending reward");
         CardTestSupport.check(system.onLevelCompleted(2) == null, "same completed level cannot grant twice");
         CardTestSupport.check(system.onLevelCompleted(3) == null, "level three has no reward");
         CardAPI.RewardOffer level4 = system.onLevelCompleted(4);
-        CardTestSupport.check(level4 != null && level4.size() == 2, "level four grants two choices");
+        CardTestSupport.check(level4 != null && level4.size() == 3, "level four grants three choices");
         CardTestSupport.check(api.chooseReward(1), "player can choose second reward");
         CardTestSupport.check(system.onLevelCompleted(5) == null, "level five has no reward");
         CardTestSupport.check(system.onLevelCompleted(6) != null, "level six grants reward");
