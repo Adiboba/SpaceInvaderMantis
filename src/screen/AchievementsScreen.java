@@ -9,6 +9,7 @@ import engine.AchievementManager;
 import engine.Cooldown;
 import engine.Core;
 import engine.DrawManager;
+import gear.GearSystem;
 
 /**
  * Implements the achievements screen, split into pages.
@@ -109,6 +110,7 @@ public class AchievementsScreen extends Screen {
 		// Return to the main menu when this screen closes.
 		this.returnCode = 1;
 		AchievementManager manager = Core.getAchievementManager();
+		manager.recordGearCollection(GearSystem.getInstance().getOwnedGearIds());
 		this.pages = new ArrayList<List<Achievement>>();
 		this.pages.add(manager.getNormalAchievements());
 		this.pages.add(manager.getTierAchievements());
@@ -305,6 +307,9 @@ public class AchievementsScreen extends Screen {
 		if (icon == DrawManager.SpriteType.FleetMaster) {
 			this.drawManager.drawSmallSprite(
 					icon, TROPHY_X, positionY, trophyColor);
+		} else if (icon == DrawManager.SpriteType.CloverOutline) {
+			this.drawManager.drawCloverSprite(TROPHY_X, positionY, trophyColor,
+					achievement.isUnlocked());
 		} else {
 			this.drawManager.drawSprite(
 					icon, TROPHY_X, positionY, trophyColor);

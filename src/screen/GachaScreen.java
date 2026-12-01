@@ -91,6 +91,7 @@ public class GachaScreen extends Screen {
         super(width, height, fps);
         this.returnCode = 1;
         this.starfield = new Starfield(width, height);
+        Core.getAchievementManager().recordGearCollection(this.gear.getOwnedGearIds());
     }
 
     @Override
@@ -264,6 +265,14 @@ public class GachaScreen extends Screen {
             return;
         }
         this.results = result.items;
+        List<engine.Achievement> newlyUnlocked = Core.getAchievementManager()
+            .recordGearCollection(this.gear.getOwnedGearIds());
+        if (!newlyUnlocked.isEmpty()) {
+            String message = "Achievement unlocked: " + newlyUnlocked.get(0).getName();
+            if (newlyUnlocked.size() > 1) message += " +" + (newlyUnlocked.size() - 1);
+            showMessage(message, Color.GREEN);
+            this.messageUntil = System.currentTimeMillis() + CUT_END_MS + MESSAGE_MS;
+        }
         this.resultIndex = 0;
         this.best = Rarity.COMMON;
         for (Pulled p : this.results)
