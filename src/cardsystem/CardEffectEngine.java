@@ -9,7 +9,7 @@ public final class CardEffectEngine {
     public static final long BASE_LASER_CHARGE_MILLIS = 3000L;
     public static final long MIN_LASER_CHARGE_MILLIS = 1500L;
     public static final long NECROMANCY_ALLY_DURATION_MILLIS = 8000L;
-    public static final int MAX_RICOCHET_BOUNCES = 3;
+    public static final int MAX_RICOCHET_BOUNCES = 4;
     public static final int MAX_SPREAD_PROJECTILES = 5;
     public static final int MAX_ACTIVE_ALLIES = 3;
     public static final double MAX_SPREAD_ANGLE_DEGREES = 40.0;
@@ -55,11 +55,14 @@ public final class CardEffectEngine {
                 effects.getAllyDurationMillis());
     }
 
+    /**
+     * Creates a tracker for every projectile while Ricochet Rounds is equipped.
+     * Ricochet no longer uses a random activation roll: the first eligible bounce
+     * is guaranteed, and equipped copies determine the maximum bounce count.
+     * The Random parameter is retained for API compatibility with the run facade.
+     */
     public CardAPI.RicochetTracker createRicochetTracker(CardAPI.EffectSnapshot effects, Random random) {
-        if (effects == null || effects.getRicochetChance() <= 0.0
-                || effects.getRicochetMaxBounces() <= 0) return null;
-        Random source = random == null ? new Random() : random;
-        if (source.nextDouble() >= effects.getRicochetChance()) return null;
+        if (effects == null || effects.getRicochetMaxBounces() <= 0) return null;
         return new CardAPI.RicochetTracker(effects.getRicochetMaxBounces());
     }
 

@@ -4,13 +4,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** Eight-slot loadout. A card type occupies one slot regardless of its stack count. */
+/** Eight-slot loadout. Every equipped card copy occupies its own slot.
+ * Duplicate IDs are intentional: each occurrence represents one owned copy.
+ */
 public final class CardLoadout {
     public static final int CAPACITY = 8;
     private final String[] slots = new String[CAPACITY];
 
     public boolean autoEquip(String cardId) {
-        if (cardId == null || contains(cardId)) return contains(cardId);
+        if (cardId == null) return false;
+        // Do not de-duplicate card IDs here. A second owned copy must occupy
+        // a second slot so equippedStacks() can count active copies correctly.
         int empty = firstEmptySlot();
         if (empty < 0) return false;
         slots[empty] = cardId;
@@ -19,10 +23,10 @@ public final class CardLoadout {
 
     public boolean equip(String cardId, int slotIndex) {
         if (cardId == null || slotIndex < 0 || slotIndex >= CAPACITY) return false;
-        int existing = indexOf(cardId);
-        if (existing == slotIndex) return true;
+        if (cardId.equals(slots[slotIndex])) return true;
         if (slots[slotIndex] != null) return false;
-        if (existing >= 0) slots[existing] = null;
+        // CardManager verifies that an unequipped owned copy is available.
+        // CardLoadout deliberately permits the same ID in multiple slots.
         slots[slotIndex] = cardId;
         return true;
     }
@@ -52,6 +56,13 @@ public final class CardLoadout {
     }
 
     public boolean contains(String cardId) { return indexOf(cardId) >= 0; }
+
+    public int count(String cardId) {
+        if (cardId == null) return 0;
+        int count = 0;
+        for (String slot : slots) if (cardId.equals(slot)) count++;
+        return count;
+    }
 
     public int indexOf(String cardId) {
         if (cardId == null) return -1;

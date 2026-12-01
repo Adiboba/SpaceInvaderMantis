@@ -243,6 +243,11 @@ public final class ItemSystem {
     /** General entry point for the shop, HUD and effects teams. */
     public ItemAPI api() { return api; }
 
+    /** Applies equipped-card duration modifiers to newly started/refreshed Shield and Freeze effects. */
+    public void setCardDurationMultipliers(double shieldMultiplier, double freezeMultiplier) {
+        manager.setCardDurationMultipliers(shieldMultiplier, freezeMultiplier);
+    }
+
     /**
      * Starts a level. The drop area comes from the screen size and the player ship position (floor = bottom of the ship).
      * Ends the previous level first if it was not ended.

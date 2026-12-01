@@ -5,6 +5,7 @@ import java.util.Set;
 
 import engine.Cooldown;
 import engine.Core;
+import cardsystem.CardAPI;
 import engine.DrawManager.SpriteType;
 
 /**
@@ -117,6 +118,16 @@ public class Ship extends Entity {
 	private double itemBulletSpeedBonus;
 	/** Extra movement speed from items, added to the base speed (Team CS). */
 	private int itemMovementSpeedBonus;
+	/** Multiplicative firing-rate bonus from equipped cards. */
+	private double cardFireRateMultiplier = 1.0;
+	/** Multiplicative projectile dimensions bonus from equipped cards. */
+	private double cardProjectileSizeMultiplier = 1.0;
+	/** Multiplicative projectile speed bonus from equipped cards. */
+	private double cardProjectileSpeedMultiplier = 1.0;
+	/** Additive Griffin Blessing bonuses to the selected ship's base stats. */
+	private int cardMovementSpeedBonus;
+	private double cardFiringRateBonus;
+	private int cardAdditionalBulletsPerShot;
 
 	/**
 	 * AUTHORED BY: VFX TEAM (effection)
@@ -189,23 +200,70 @@ public class Ship extends Entity {
 	 * @return Checks if the bullet was shot correctly.
 	 */
 	public final boolean shoot(final Set<Bullet> bullets) {
+		return shoot(bullets, null);
+	}
+
+	/** Fires the Card System's normalized spread pattern when Triple Space Shot is active. */
+	public final boolean shoot(final Set<Bullet> bullets,
+			final CardAPI.ProjectilePattern pattern) {
 		if (this.shootingCooldown.checkFinished()) {
 			this.shootingCooldown.reset();
 			final int centerX = positionX + this.width / 2;
-			final int bulletSpeed = BULLET_SPEED
-					- (int) Math.round(this.itemBulletSpeedBonus);
+			final int bulletSpeed = (int) Math.round((BULLET_SPEED
+					- this.itemBulletSpeedBonus) * this.cardProjectileSpeedMultiplier);
+			if (pattern != null && pattern.getProjectileCount() > 1) {
+				final int speedMagnitude = Math.max(1, Math.abs(bulletSpeed));
+				final int projectileWidth = Math.max(1, (int) Math.round(
+						Bullet.DEFAULT_WIDTH * this.cardProjectileSizeMultiplier));
+				final int projectileHeight = Math.max(1, (int) Math.round(
+						Bullet.DEFAULT_HEIGHT * this.cardProjectileSizeMultiplier));
+				for (CardAPI.ProjectileDirection direction : pattern.getDirections()) {
+					int vx = (int) Math.round(speedMagnitude * direction.getDirectionX());
+					int vy = (int) Math.round(speedMagnitude * direction.getDirectionY());
+					if (vx == 0 && vy == 0) vy = BULLET_SPEED;
+					Bullet projectile = BulletPool.getCustomBullet(centerX, positionY,
+							vy, projectileWidth, projectileHeight);
+					projectile.setSpeedX(vx);
+					bullets.add(projectile);
+				}
+				// Griffin's +2 bullets-per-shot stat remains additive to the spread.
+				for (int i = 0; i < this.cardAdditionalBulletsPerShot; i++) {
+					double angle = Math.toRadians(i % 2 == 0 ? -28.0 : 28.0);
+					int vx = (int) Math.round(Math.sin(angle) * speedMagnitude);
+					int vy = (int) Math.round(-Math.cos(angle) * speedMagnitude);
+					Bullet projectile = BulletPool.getCustomBullet(centerX, positionY,
+							vy, projectileWidth, projectileHeight);
+					projectile.setSpeedX(vx);
+					bullets.add(projectile);
+				}
+				return true;
+			}
+			final int bulletWidth = Math.max(1, (int) Math.round(
+					Bullet.DEFAULT_WIDTH * this.cardProjectileSizeMultiplier));
+			final int bulletHeight = Math.max(1, (int) Math.round(
+					Bullet.DEFAULT_HEIGHT * this.cardProjectileSizeMultiplier));
+			final int extraBullets = this.cardAdditionalBulletsPerShot;
+			final int baseBullets = this.type.getBulletsPerShot();
+			final int[] barrelOffsets = new int[baseBullets + extraBullets];
 			if (this.type == ShipType.TWO_WAY) {
-				bullets.add(BulletPool.getBullet(centerX - BARREL_OFFSET,
-						positionY, bulletSpeed));
-				bullets.add(BulletPool.getBullet(centerX + BARREL_OFFSET,
-						positionY, bulletSpeed));
-			} else if (this.type == ShipType.BIG_BULLET) {
-				// Spawns a larger projectile (e.g., 9x15 scaled by 2)
-				bullets.add(BulletPool.getCustomBullet(centerX, positionY,
-						bulletSpeed, 9 * 2, 15 * 2));
+				barrelOffsets[0] = -BARREL_OFFSET;
+				barrelOffsets[1] = BARREL_OFFSET;
 			} else {
-				bullets.add(BulletPool.getBullet(centerX, positionY,
-						bulletSpeed));
+				barrelOffsets[0] = 0;
+			}
+			for (int i = 0; i < extraBullets; i++) {
+				int layer = (i / 2) + (this.type == ShipType.TWO_WAY ? 2 : 1);
+				barrelOffsets[baseBullets + i] = (i % 2 == 0 ? -1 : 1) * layer * BARREL_OFFSET;
+			}
+			final int projectileWidth = this.type == ShipType.BIG_BULLET
+					? Math.max(1, (int) Math.round(18 * this.cardProjectileSizeMultiplier))
+					: bulletWidth;
+			final int projectileHeight = this.type == ShipType.BIG_BULLET
+					? Math.max(1, (int) Math.round(30 * this.cardProjectileSizeMultiplier))
+					: bulletHeight;
+			for (int offset : barrelOffsets) {
+				bullets.add(BulletPool.getCustomBullet(centerX + offset, positionY,
+						bulletSpeed, projectileWidth, projectileHeight));
 			}
 			return true;
 		}
@@ -249,13 +307,33 @@ public class Ship extends Entity {
 		this.itemMovementSpeedBonus = (int) Math.round(Math.max(0,
 				movementSpeedBonus));
 		this.itemBulletSpeedBonus = Math.max(0, bulletSpeedBonus);
-		double bonus = Math.max(0, fireRateBonus);
-		if (bonus != this.itemFireRateBonus) {
-			this.itemFireRateBonus = bonus;
-			// (base shots per second) + (item bonus) -> new interval.
-			this.shootingCooldown.setDuration((int) Math.round(
-					1000.0 / (1000.0 / this.type.shootingInterval + bonus)));
-		}
+		this.itemFireRateBonus = Math.max(0, fireRateBonus);
+		updateShootingInterval();
+	}
+
+	/** Applies the currently equipped card's basic combat modifiers. */
+	public final void setCardBonuses(final double fireRateMultiplier,
+				final double projectileSizeMultiplier,
+				final double projectileSpeedMultiplier) {
+		this.cardFireRateMultiplier = Math.max(0.1, fireRateMultiplier);
+		this.cardProjectileSizeMultiplier = Math.max(0.1, projectileSizeMultiplier);
+		this.cardProjectileSpeedMultiplier = Math.max(0.1, projectileSpeedMultiplier);
+		updateShootingInterval();
+	}
+
+	/** Applies the effective ship base-stat deltas produced by the Card System. */
+	public final void setCardBaseStatBonuses(final double movementSpeedBonus,
+				final double firingRateBonus, final double bulletsPerShotBonus) {
+		this.cardMovementSpeedBonus = Math.max(0, (int) Math.round(movementSpeedBonus));
+		this.cardFiringRateBonus = Math.max(0.0, firingRateBonus);
+		this.cardAdditionalBulletsPerShot = Math.max(0, (int) Math.round(bulletsPerShotBonus));
+		updateShootingInterval();
+	}
+
+	private void updateShootingInterval() {
+		double shotsPerSecond = (1000.0 / this.type.shootingInterval
+				+ this.itemFireRateBonus + this.cardFiringRateBonus) * this.cardFireRateMultiplier;
+		this.shootingCooldown.setDuration((int) Math.max(1, Math.round(1000.0 / shotsPerSecond)));
 	}
 
 	/**
@@ -350,7 +428,7 @@ public class Ship extends Entity {
 	 * @return Speed of the ship, including any item bonus.
 	 */
 	public final int getSpeed() {
-		return this.type.speed + this.itemMovementSpeedBonus;
+		return this.type.speed + this.itemMovementSpeedBonus + this.cardMovementSpeedBonus;
 	}
 
 	/**

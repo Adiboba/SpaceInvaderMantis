@@ -79,7 +79,7 @@ public final class CardSystem {
                 running && manager.getShipProfile() != null ? manager.getShipProfile().getId() : null);
     }
 
-    /** Returns a reward offer on completed levels 3, 6, 9, ...; otherwise null. */
+    /** Returns a reward offer on completed levels 2, 4, 6, ...; otherwise null. */
     public synchronized CardAPI.RewardOffer onLevelCompleted(int completedLevel) {
         ensureRunning();
         List<String> ids = rewardSystem.onLevelCompleted(completedLevel, manager);
@@ -284,8 +284,8 @@ public final class CardSystem {
 
     private CardAPI.CardInfo toInfo(CardCatalog.CardDefinition definition) {
         int count = running ? manager.count(definition.getId()) : 0;
-        boolean equipped = running && manager.getLoadout().contains(definition.getId());
-        return new CardAPI.CardInfo(definition, count, equipped);
+        int equippedStacks = running ? manager.equippedStacks(definition.getId()) : 0;
+        return new CardAPI.CardInfo(definition, count, equippedStacks);
     }
 
     synchronized List<String> getLoadoutSlots() {

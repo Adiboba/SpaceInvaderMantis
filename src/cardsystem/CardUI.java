@@ -11,6 +11,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,33 +34,120 @@ public final class CardUI {
     private final Map<String, BufferedImage> iconCache = new HashMap<String, BufferedImage>();
     private final Map<String, String> iconPaths = new HashMap<String, String>();
     private File assetDirectory;
+    private String classpathAssetPrefix;
 
     public CardUI() { }
+
+    /** Loads card artwork packaged under res/cardsystem/assets on the classpath. */
+    public void loadAssets() {
+        loadAssets(null);
+    }
 
     /** Loads icon mappings and images once. Missing files fall back to generated icons. */
     public void loadAssets(File cardsystemDirectory) {
         iconCache.clear();
         iconPaths.clear();
-        assetDirectory = cardsystemDirectory == null ? null : new File(cardsystemDirectory, "assets");
-        if (assetDirectory == null) return;
-        File mapping = new File(assetDirectory, "card-art.properties");
-        if (!mapping.isFile()) return;
+        assetDirectory = resolveAssetDirectory(cardsystemDirectory);
+        classpathAssetPrefix = resolveClasspathAssetPrefix();
+
         Properties properties = new Properties();
-        FileInputStream input = null;
-        try {
-            input = new FileInputStream(mapping);
-            properties.load(input);
-            for (String key : properties.stringPropertyNames()) {
-                iconPaths.put(key.trim(), properties.getProperty(key).trim());
+        if (assetDirectory != null) {
+            File mapping = new File(assetDirectory, "card-art.properties");
+            try (FileInputStream input = new FileInputStream(mapping)) {
+                properties.load(input);
+            } catch (IOException ignored) {
+                assetDirectory = null;
             }
-        } catch (IOException ignored) {
-            // A missing or unreadable mapping is non-fatal; generated icons are used.
-        } finally {
-            if (input != null) try { input.close(); } catch (IOException ignored) { }
+        }
+
+        if (assetDirectory == null) {
+            if (classpathAssetPrefix != null) {
+                String resource = classpathAssetPrefix + "card-art.properties";
+                try (java.io.InputStream input = CardUI.class.getClassLoader()
+                        .getResourceAsStream(resource)) {
+                    if (input != null) properties.load(input);
+                } catch (IOException ignored) {
+                    classpathAssetPrefix = null;
+                }
+            }
+        }
+
+        for (String key : properties.stringPropertyNames()) {
+            iconPaths.put(key.trim(), properties.getProperty(key).trim());
+        }
+
+        if (iconPaths.isEmpty()) {
+            System.err.println("[CardUI] Card artwork mapping was not found. "
+                    + "Using fallback icons. Working directory: "
+                    + System.getProperty("user.dir", "."));
         }
     }
 
-    /** Draws the two-choice reward screen in the compact pixel-art style. */
+    /**
+     * Finds the assets folder from the supplied path, the working directory,
+     * or the compiled class location. This also works when IntelliJ's working
+     * directory is outside the project folder.
+     */
+    private static File resolveAssetDirectory(File requestedDirectory) {
+        List<File> candidates = new ArrayList<File>();
+        if (requestedDirectory != null) {
+            candidates.add(requestedDirectory);
+            File parent = requestedDirectory.getParentFile();
+            if ("assets".equals(requestedDirectory.getName()) && parent != null)
+                candidates.add(parent);
+        }
+
+        addProjectCandidates(candidates,
+                new File(System.getProperty("user.dir", ".")).getAbsoluteFile());
+
+        try {
+            URL location = CardUI.class.getProtectionDomain().getCodeSource().getLocation();
+            if (location != null && "file".equalsIgnoreCase(location.getProtocol())) {
+                File compiledLocation = new File(location.toURI()).getAbsoluteFile();
+                if (compiledLocation.isFile()) compiledLocation = compiledLocation.getParentFile();
+                addProjectCandidates(candidates, compiledLocation);
+            }
+        } catch (URISyntaxException | SecurityException ignored) {
+            // Classpath resources are checked separately below.
+        }
+
+        for (File candidate : candidates) {
+            if (candidate == null) continue;
+            File assets = "assets".equals(candidate.getName())
+                    ? candidate : new File(candidate, "assets");
+            if (new File(assets, "card-art.properties").isFile()) {
+                try { return assets.getCanonicalFile(); }
+                catch (IOException ignored) { return assets.getAbsoluteFile(); }
+            }
+        }
+        return null;
+    }
+
+    private static void addProjectCandidates(List<File> candidates, File start) {
+        File current = start;
+        while (current != null) {
+            candidates.add(current);
+            // Prefer packaged resources; do not depend on src/ paths at runtime.
+            candidates.add(new File(current, "res/cardsystem"));
+            candidates.add(new File(current, "cardsystem"));
+            candidates.add(new File(current, "src/main/resources/cardsystem"));
+            candidates.add(new File(current, "src/main/resources"));
+            current = current.getParentFile();
+        }
+    }
+
+    /** Finds artwork packaged as a classpath resource, if the build copies it. */
+    private static String resolveClasspathAssetPrefix() {
+        String[] prefixes = { "cardsystem/assets/", "assets/" };
+        ClassLoader loader = CardUI.class.getClassLoader();
+        for (String prefix : prefixes) {
+            URL resource = loader.getResource(prefix + "card-art.properties");
+            if (resource != null) return prefix;
+        }
+        return null;
+    }
+
+    /** Draws the reward choices in the compact pixel-art style. */
     public List<Rectangle> drawRewardScreen(Graphics2D graphics, CardAPI.RewardOffer offer,
             int x, int y, int width, int height, int hoveredChoice) {
         if (graphics == null || offer == null) return Collections.emptyList();
@@ -70,9 +159,11 @@ public final class CardUI {
             g.setColor(TEXT);
             g.setFont(new Font(Font.MONOSPACED, Font.BOLD, Math.max(15, width / 30)));
             centerText(g, "SELECT A CARD!", x + width / 2, y + Math.max(30, height / 13));
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(9, width / 58)));
+            // The subtitle was difficult to read at the native game resolution.
+            // Give it a clear step up without competing with the main title.
+            g.setFont(new Font(Font.MONOSPACED, Font.BOLD, Math.max(14, width / 40)));
             centerText(g, "LEVEL " + offer.getCompletedLevel() + " CLEARED - CHOOSE ONE", x + width / 2,
-                    y + Math.max(52, height / 8));
+                    y + Math.max(54, height / 8));
 
             List<Rectangle> bounds = getRewardCardBounds(offer.size(), x, y, width, height);
             for (int i = 0; i < offer.getChoices().size() && i < bounds.size(); i++) {
@@ -88,32 +179,53 @@ public final class CardUI {
     }
 
     /** Draws a card collection grid. The host owns paging and click handling. */
+
+    /** Draws a card collection grid. The host owns paging and click handling. */
     public List<Rectangle> drawCollection(Graphics2D graphics, List<CardAPI.CardInfo> cards,
-            int x, int y, int width, int height, int columns, int hoveredIndex) {
-        if (graphics == null || cards == null || columns < 1) return Collections.emptyList();
+                                          int x, int y, int width, int height, int columns, int hoveredIndex) {
+        if (graphics == null || cards == null || columns < 1)
+            return Collections.emptyList();
+
         Graphics2D g = (Graphics2D) graphics.create();
         try {
             configure(g);
             g.setColor(BACKGROUND);
             g.fillRect(x, y, width, height);
+
             int rows = Math.max(1, (cards.size() + columns - 1) / columns);
             int gap = 10;
-            int cardWidth = Math.max(72, (width - gap * (columns + 1)) / columns);
-            int cardHeight = Math.max(105, (height - gap * (rows + 1)) / rows);
+
+            int cardWidth = Math.max(72,
+                    (width - gap * (columns + 1)) / columns);
+
+            // Keep collection cards compact instead of stretching them
+            // to fill the entire available vertical space.
+            int availableHeight = (height - gap * (rows + 1)) / rows;
+            int cardHeight = Math.min(220, availableHeight);
+            cardHeight = Math.max(105, cardHeight);
+
             List<Rectangle> bounds = new ArrayList<Rectangle>();
+
             for (int i = 0; i < cards.size(); i++) {
                 int col = i % columns;
                 int row = i / columns;
-                Rectangle rect = new Rectangle(x + gap + col * (cardWidth + gap),
-                        y + gap + row * (cardHeight + gap), cardWidth, cardHeight);
+
+                Rectangle rect = new Rectangle(
+                        x + gap + col * (cardWidth + gap),
+                        y + gap + row * (cardHeight + gap),
+                        cardWidth,
+                        cardHeight);
+
                 bounds.add(rect);
                 drawCard(g, cards.get(i), rect, i == hoveredIndex, false);
             }
+
             return Collections.unmodifiableList(bounds);
         } finally {
             g.dispose();
         }
     }
+
 
     /** Draws a loadout strip; eight slots are shown even when empty. */
     public List<Rectangle> drawLoadout(Graphics2D graphics, List<String> slotIds,
@@ -141,8 +253,15 @@ public final class CardUI {
                     centerText(g, "-", rect.x + rect.width / 2, rect.y + rect.height / 2 + 4);
                 } else {
                     CardAPI.CardInfo info = api.getCard(id);
-                    if (info != null) drawIcon(g, info.getId(), rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6,
-                            info.getRarity());
+                    if (info != null) {
+                        int iconSize = Math.max(12, Math.min(rect.width - 6, rect.height - 14));
+                        drawIcon(g, info.getId(), rect.x + (rect.width - iconSize) / 2,
+                                rect.y + 2, iconSize, iconSize, info.getRarity());
+                        g.setColor(TEXT);
+                        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 8));
+                        centerText(g, "x1", rect.x + rect.width / 2,
+                                rect.y + rect.height - 2);
+                    }
                 }
             }
             return Collections.unmodifiableList(bounds);
@@ -171,16 +290,19 @@ public final class CardUI {
             g.setColor(rarityColor(info.getRarity()));
             g.drawString(info.getRarity().name(), x + pad, y + 36);
             g.setColor(TEXT);
-            drawWrapped(g, info.getDescription(), x + pad, y + 54, width - pad * 2, 13, 4);
+            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            drawWrapped(g, info.getDescription(), x + pad, y + 56, width - pad * 2, 15, 4);
             g.setColor(new Color(130, 220, 160));
             String stackText = info.getStacks() + "/" + info.getMaxStacks() + " STACKS";
             if (!info.isStackable()) stackText = info.getStacks() + "/1 - NON-STACKABLE";
             g.drawString(stackText, x + pad, y + height - 26);
             g.setColor(MUTED);
-            g.drawString(info.isEquipped() ? "EQUIPPED - EFFECT ACTIVE" : "NOT EQUIPPED - INACTIVE",
+            g.drawString("EQUIPPED " + info.getEquippedStacks() + "/" + info.getStacks()
+                    + " COPIES - " + (info.isEquipped() ? "ACTIVE" : "INACTIVE"),
                     x + pad, y + height - 11);
             g.setColor(TEXT);
-            drawWrapped(g, info.getEffectText(), x + pad, y + height - 54, width - pad * 2, 12, 2);
+            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+            drawWrapped(g, info.getEffectText(), x + pad, y + height - 56, width - pad * 2, 16, 2);
         } finally {
             g.dispose();
         }
@@ -236,14 +358,18 @@ public final class CardUI {
         g.setColor(rarity);
         centerText(g, info.getRarity().name(), rect.x + rect.width / 2, artY + artSize + 17);
         if (showDescription) {
-            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(8, rect.width / 23)));
+            // Reward descriptions need to remain readable at the game window's native size.
+            // The previous +2 was still too small, so increase it by two more points.
+            g.setFont(new Font(Font.MONOSPACED, Font.PLAIN,
+                    Math.max(8, rect.width / 23) + 4));
             g.setColor(TEXT);
             drawCenteredWrapped(g, info.getDescription(), rect.x + rect.width / 2,
-                    artY + artSize + 34, rect.width - pad * 2, Math.max(10, rect.width / 18), 4);
+                    artY + artSize + 34, rect.width - pad * 2, Math.max(12, rect.width / 16), 4);
         } else {
             g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(8, rect.width / 22)));
             g.setColor(MUTED);
-            centerText(g, "x" + info.getStacks() + "  " + (info.isEquipped() ? "EQUIPPED" : "STORED"),
+            centerText(g, "OWNED " + info.getStacks() + "  |  EQUIPPED "
+                    + info.getEquippedStacks(),
                     rect.x + rect.width / 2, rect.y + rect.height - 13);
         }
         if (hovered) {
@@ -291,6 +417,13 @@ public final class CardUI {
             File file = new File(assetDirectory, relative);
             try { if (file.isFile()) image = ImageIO.read(file); }
             catch (IOException ignored) { image = null; }
+        }
+        if (image == null && relative != null && classpathAssetPrefix != null) {
+            String resource = classpathAssetPrefix + relative.replace('\\', '/');
+            try (java.io.InputStream input = CardUI.class.getClassLoader()
+                    .getResourceAsStream(resource)) {
+                if (input != null) image = ImageIO.read(input);
+            } catch (IOException ignored) { image = null; }
         }
         iconCache.put(cardId, image);
         return image;

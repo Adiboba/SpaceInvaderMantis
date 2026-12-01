@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
-/** Every-third-level reward scheduler, weighted rarity rolls and Luck-gated secrets. */
+/** Every-second-level reward scheduler, weighted rarity rolls and Luck-gated secrets. */
 public final class CardRewardSystem {
-    public static final int LEVEL_INTERVAL = 3;
-    public static final int CHOICE_COUNT = 2;
+    public static final int LEVEL_INTERVAL = 2;
+    public static final int CHOICE_COUNT = 3;
 
     public static final int COMMON_WEIGHT = 70;
     public static final int RARE_WEIGHT = 23;
@@ -31,13 +31,13 @@ public final class CardRewardSystem {
         this.random = random == null ? new Random() : random;
     }
 
-    /** Returns true for level 3, 6, 9, ...; other completed levels grant no card reward. */
+    /** Returns true for level 2, 4, 6, ...; other completed levels grant no card reward. */
     public boolean isRewardLevel(int completedLevel) {
         return completedLevel > 0 && completedLevel % LEVEL_INTERVAL == 0;
     }
 
     /**
-     * Creates exactly two different card choices on reward levels. Repeated calls
+     * Creates up to three different card choices on reward levels. Repeated calls
      * while an offer is pending return the existing offer and do not reroll it.
      */
     public List<String> onLevelCompleted(int completedLevel, CardManager manager) {

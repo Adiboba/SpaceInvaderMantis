@@ -13,7 +13,7 @@ Values are starting points for playtesting, not final balance.
 | Cryo Amplifier | Rare | +10% Freeze duration | 5 |
 | Score Matrix | Rare | +5% score | 5 |
 | Luck Blessings | Rare | +1 Luck while equipped | 5 |
-| Ricochet Rounds | Epic | +10% ricochet chance and +1 bounce | 5 |
+| Ricochet Rounds | Epic | Guaranteed first bounce; +1 maximum bounce per equipped copy, capped at 4 | 5 |
 | Laser Conversion | Epic | Enables hold-to-charge piercing beam; extra stacks shorten charge by 250 ms | 5 |
 | Lifesteal | Epic | +5% chance to restore 1 missing health after an enemy defeat | 5 |
 | Triple Space Shot | Legendary | 3-way shot; additional stacks add one projectile | 3 |
@@ -30,20 +30,22 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 
 ## Reward schedule and rarity
 
-- Rewards occur at completed levels 3, 6, 9, 12, ...
-- Each reward contains two different choices; select one.
+- Rewards occur at completed levels 2, 4, 6, 8, ... while another level remains
+- Each reward contains up to three different choices; select one.
+- The eight-slot loadout uses one slot per equipped copy. Duplicate cards appear in separate slots, and only equipped copies count toward effects and Luck.
 - Each choice rolls: Common 70%, Rare 23%, Epic 6%, Legendary 1%.
 - Secret chances are checked separately before standard rarity selection.
 - The standard rarity distribution is independent of the secret-card checks.
+- Doom uses the configurable **Activate Doom** key binding (default F).
 
 ## Advanced mechanics
 
 ### Ricochet Rounds
 
-- Each projectile rolls once when its ricochet tracker is created.
-- Chance is 10% per equipped stack, capped at 75%.
-- Maximum bounces are equal to equipped stacks, capped at 3.
-- The tracker remembers the first hit and every subsequent target. It selects the nearest alive hostile candidate within the supplied maximum distance; diagonal targets are naturally included through Euclidean distance.
+- Every projectile fired while at least one copy is equipped receives a Ricochet tracker; there is no activation chance roll.
+- The first eligible bounce is guaranteed when another valid target is within 220 pixels.
+- Each additional equipped copy adds one maximum bounce. Maximum bounces are capped at 4, so 1/2/3/4/5 copies grant 1/2/3/4/4 bounces.
+- The tracker remembers the first hit and every subsequent target. It selects the nearest alive hostile candidate within the supplied maximum distance; diagonal targets and bosses are included through Euclidean distance.
 - Dead, friendly and already-hit targets are ignored.
 
 ### Triple Space Shot
@@ -81,4 +83,4 @@ Secret chance is checked separately for each reward choice: Griffin 0.5%, Doom 0
 
 ## Temporary artwork
 
-All 14 current card IDs have temporary pixel-art PNG icons in `assets/icons/`. The images are placeholders and can be swapped through `assets/card-art.properties` without changing the Java definitions or effect logic.
+All 14 current card IDs have temporary pixel-art PNG icons packaged in `res/cardsystem/assets/icons/`. The images are placeholders and can be swapped through `assets/card-art.properties` without changing the Java definitions or effect logic.

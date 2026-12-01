@@ -46,10 +46,6 @@ final class CardManager {
             if (!definition.isStackable()) return AddResult.NON_STACKABLE_DUPLICATE;
             if (current.intValue() >= definition.getMaxStacks()) return AddResult.STACK_LIMIT_REACHED;
             collection.put(cardId, current.intValue() + 1);
-            if (loadout.contains(cardId)) {
-                invalidateDerivedState();
-                return AddResult.STACKED_EQUIPPED;
-            }
             if (loadout.autoEquip(cardId)) {
                 invalidateDerivedState();
                 return AddResult.STACKED_EQUIPPED;
@@ -64,7 +60,9 @@ final class CardManager {
     }
 
     boolean equip(String cardId, int slot) {
-        boolean changed = collection.containsKey(cardId) && loadout.equip(cardId, slot);
+        boolean hasUnequippedCopy = collection.containsKey(cardId)
+                && loadout.count(cardId) < count(cardId);
+        boolean changed = hasUnequippedCopy && loadout.equip(cardId, slot);
         if (changed) invalidateDerivedState();
         return changed;
     }
@@ -86,7 +84,7 @@ final class CardManager {
         Integer count = collection.get(cardId);
         return count == null ? 0 : count.intValue();
     }
-    int equippedStacks(String cardId) { return loadout.contains(cardId) ? count(cardId) : 0; }
+    int equippedStacks(String cardId) { return loadout.count(cardId); }
     int luckLevel() { return equippedStacks(CardCatalog.LUCK_BLESSINGS); }
     int equippedCount() { return loadout.size(); }
     int collectionCount() { return collection.size(); }
@@ -166,8 +164,10 @@ final class CardManager {
                 case SCORE: score += definition.getValuePerStack() * stacks; break;
                 case LUCK: luck += stacks; break;
                 case RICOCHET:
-                    ricochetChance = Math.min(0.75, definition.getValuePerStack() * stacks);
-                    ricochetBounces = Math.min(3, stacks);
+                    // A single equipped copy guarantees the first eligible bounce.
+                    // Additional equipped copies add one bounce each, capped at four.
+                    ricochetChance = 1.0;
+                    ricochetBounces = Math.min(CardEffectEngine.MAX_RICOCHET_BOUNCES, stacks);
                     break;
                 case LASER_CONVERSION:
                     laserEnabled = true;
