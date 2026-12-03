@@ -44,7 +44,9 @@ public final class EffectIntegrationTest {
         return image;
     }
     @SuppressWarnings({"unchecked", "rawtypes"})
-    public static void main(String[] args) throws Exception {
+    @org.junit.jupiter.api.Test
+    void runExistingChecks() throws Exception {
+        String[] args = new String[0];
         Core.getLogger().setUseParentHandlers(false);
         DrawManager dm = Core.getDrawManager();
         // Verify every resource's bit pattern against its registered sprite, not just its size.

@@ -38,7 +38,7 @@ jobs:
       - name: Install virtual display
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
 
-      - name: Compile and run JUnit 5 and remaining legacy tests
+      - name: Compile and run all JUnit 5 tests
         run: bash scripts/test.sh
 
   # Runs the game for a few seconds on a virtual display and fails if it

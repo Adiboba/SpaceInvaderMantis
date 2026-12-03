@@ -56,7 +56,8 @@ public final class FinalBossAttackTest {
         return (List<Integer>) get(boss, "rainTargets");
     }
 
-    public static void main(String[] args) throws Exception {
+    @org.junit.jupiter.api.Test
+    void runExistingChecks() throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         mixedBulletSizesStaySeparate();
         recycledBulletsLoseSidewaysSpeed();

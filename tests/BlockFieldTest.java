@@ -31,7 +31,8 @@ public final class BlockFieldTest {
 				block.getPositionY() + Block.SIZE / 2 - 5, speed);
 	}
 
-	public static void main(String[] args) {
+	@org.junit.jupiter.api.Test
+	void runExistingChecks() {
 		// 1. Layouts: none early or on boss levels, never over the cap.
 		check(new BlockField(1, WIDTH, HEIGHT).getBlocks().isEmpty(), "level 1 has no blocks");
 		check(new BlockField(5, WIDTH, HEIGHT).getBlocks().isEmpty(), "boss level 5 has no blocks");
