@@ -455,6 +455,18 @@ public class GameScreen extends Screen {
 		// Initialize the player in both boss and normal stages.
 		this.ship = new Ship(this.width / 2, this.height - 42,
 				Core.getSelectedShipType());
+		// SCRUM-81: apply the primary stat bonus from each equipped gear slot.
+		gear.GearSystem gearSystem = GearSystem.getInstance();
+		gear.GearAPI.GearInfo wing = gearSystem.getEquipped(this.ship.getType(),
+				gear.GearAPI.GearSlot.WING);
+		gear.GearAPI.GearInfo equippedEngine = gearSystem.getEquipped(this.ship.getType(),
+				gear.GearAPI.GearSlot.ENGINE);
+		gear.GearAPI.GearInfo thrusters = gearSystem.getEquipped(this.ship.getType(),
+				gear.GearAPI.GearSlot.THRUSTERS);
+		this.ship.setGearBonuses(
+				thrusters == null ? 0.0 : thrusters.statBonus,
+				equippedEngine == null ? 0.0 : equippedEngine.statBonus,
+				wing == null ? 0.0 : wing.statBonus);
 
 		// Distinct mid-boss and final boss encounters.
 		if (engine.BossIntro.forLevel(this.level) != null) {

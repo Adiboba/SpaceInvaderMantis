@@ -79,8 +79,18 @@ final class GearArt {
 
     /** One line about a gear: "Legendary Wing . Set A piece". */
     static String describe(GearInfo gear) {
-        return rarityName(gear.rarity) + " " + slotName(gear.slot)
+        String stat = gear.statBonus <= 0.0 ? "" : " . " + statName(gear.slot)
+            + " +" + Math.round(gear.statBonus * 100) + "%";
+        return rarityName(gear.rarity) + " " + slotName(gear.slot) + stat
             + (gear.set == null ? "" : " . Set " + gear.set.name() + " piece");
+    }
+
+    private static String statName(GearSlot slot) {
+        switch (slot) {
+            case WING: return "Bullet Size";
+            case ENGINE: return "Fire Rate";
+            default: return "Movement Speed";
+        }
     }
 
     /** The slot icon, 8 x 8 cells of pixel size each, with its top-left at x, y. */

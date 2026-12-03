@@ -53,6 +53,8 @@ public final class GearAPI {
         public final Rarity rarity;
         /** The set this piece belongs to, or null for gear outside both sets. */
         public final GearSet set;
+        /** Percentage bonus represented as a multiplier delta (0.10 = +10%). */
+        public final double statBonus;
 
         GearInfo(String id, String name, GearSlot slot, Rarity rarity, GearSet set) {
             this.id = id;
@@ -60,6 +62,13 @@ public final class GearAPI {
             this.slot = slot;
             this.rarity = rarity;
             this.set = set;
+            this.statBonus = statBonusFor(slot, rarity);
+        }
+
+        private static double statBonusFor(GearSlot slot, Rarity rarity) {
+            if (rarity != Rarity.COMMON && rarity != Rarity.RARE) return 0.0;
+            if (slot == GearSlot.WING) return rarity == Rarity.COMMON ? 0.10 : 0.20;
+            return rarity == Rarity.COMMON ? 0.05 : 0.10;
         }
 
         public boolean isSetPiece() { return set != null; }
