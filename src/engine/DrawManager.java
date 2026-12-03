@@ -1663,6 +1663,12 @@ public final class DrawManager {
 		}
 	}
 
+	/** Draws the gameplay sky, stars and boss glow (SCRUM-119). */
+	public void drawStageBackground(final StageBackground background,
+			final Boss boss) {
+		background.draw(backBufferGraphics, StageBackground.moodOf(boss),
+				System.currentTimeMillis());
+	}
 
 	/**
 	 * Draws the scrolling stars behind the main menu. Call it right after
