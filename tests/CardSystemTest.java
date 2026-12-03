@@ -1,5 +1,7 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
@@ -10,7 +12,8 @@ import java.util.List;
 import java.util.Random;
 
 public final class CardSystemTest {
-    public static void main(String[] args) {
+    @Test
+    public void cardSystemLifecycleAndIntegrationWork() {
         CardSystem system = new CardSystem(new Random(11));
         CardTestSupport.check(!system.isInitialized(), "new instance is not initialized");
         CardTestSupport.check(!system.isRunning(), "new instance is not running");

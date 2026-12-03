@@ -1,3 +1,4 @@
+import org.junit.jupiter.api.Test;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -38,7 +39,8 @@ public final class GearSaveTest {
         Files.write(file.toPath(), List.of(lines), StandardCharsets.UTF_8);
     }
 
-    public static void main(String[] args) throws Exception {
+    @Test
+    public void gearSaveAndLoadRecoveryWork() throws Exception {
         folder = Files.createTempDirectory("gear-save-test").toFile();
         try {
             missingFileStartsEmpty();

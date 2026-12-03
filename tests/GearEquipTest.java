@@ -1,3 +1,4 @@
+import org.junit.jupiter.api.Test;
 import java.io.File;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
@@ -43,7 +44,8 @@ public final class GearEquipTest {
         return file;
     }
 
-    public static void main(String[] args) throws Exception {
+    @Test
+    public void gearEquippingAndPersistenceWork() throws Exception {
         folder = Files.createTempDirectory("gear-equip-test").toFile();
         try {
             equipRules();
