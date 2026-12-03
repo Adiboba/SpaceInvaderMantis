@@ -128,9 +128,11 @@ LEGACY_TESTS=(
   GachaTest
   PauseShootingTest
   SetBonusTest
+  StageBackgroundTest
   StatusEffectTest
   TutorialStartTest
   TwoHitEnemyTest
+  WardenTest
 )
 for test_class in "${LEGACY_TESTS[@]}"; do
   TOTAL_COUNT=$((TOTAL_COUNT + 1))
