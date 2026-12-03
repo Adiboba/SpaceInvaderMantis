@@ -87,7 +87,7 @@ public final class BlockField {
 				Block.Type type = typeOf(rows[row].charAt(slot));
 				if (type != null && this.blocks.size() < MAX_BLOCKS)
 					this.blocks.add(new Block(slot * slotWidth
-							+ (slotWidth - Block.SIZE) / 2, y, type));
+							+ (slotWidth - Block.WIDTH) / 2, y, type));
 			}
 		}
 	}
