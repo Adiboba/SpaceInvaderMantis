@@ -572,20 +572,9 @@ public final class DrawManager {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
 	}
 
-	/** Draws a Debris Field block, with cracks once a rock is hit (SCRUM-91). */
+	/** Draws a Debris Field block as a textured plate (SCRUM-91, SCRUM-118). */
 	public void drawBlock(final entity.Block block) {
-		int x = block.getPositionX();
-		int y = block.getPositionY();
-		int size = block.getWidth();
-		backBufferGraphics.setColor(block.getColor());
-		backBufferGraphics.fillRect(x, y, size, size);
-		backBufferGraphics.setColor(Color.BLACK);
-		if (block.getHitsLeft() < entity.Block.ROCK_HITS
-				&& block.getType() == entity.Block.Type.ROCK)
-			backBufferGraphics.drawLine(x + 4, y + 3, x + size - 6, y + size - 4);
-		if (block.getHitsLeft() == 1
-				&& block.getType() == entity.Block.Type.ROCK)
-			backBufferGraphics.drawLine(x + size - 5, y + 4, x + 6, y + size - 3);
+		BlockArt.draw(backBufferGraphics, block, System.currentTimeMillis());
 	}
 
 	/** Draws a meteor diamond. AUTHORED BY: VFX TEAM (Effection) */

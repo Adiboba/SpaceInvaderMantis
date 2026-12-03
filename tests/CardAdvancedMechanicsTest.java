@@ -1,5 +1,7 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardEffectEngine;
@@ -38,7 +40,8 @@ public final class CardAdvancedMechanicsTest {
         return system;
     }
 
-    public static void main(String[] args) {
+    @Test
+    public void advancedCardMechanicsAreConsistent() {
         testRicochetTargetSelection();
         testTripleSpaceShotPattern();
         testLaserBeamLifecycleAndCollision();
