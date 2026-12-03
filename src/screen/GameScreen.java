@@ -355,6 +355,17 @@ public class GameScreen extends Screen {
 	 * press is not read again as a choice. Cleared once Space is released.
 	 */
 	private boolean waitForSpaceRelease;
+	/**
+	 * Whether Space was down last frame, so only a fresh press skips the
+	 * level countdown (SCRUM-59). Tracked on paused frames too, so the
+	 * press that picks Resume doesn't skip it as well.
+	 */
+	private boolean countdownSpaceWasDown;
+	/**
+	 * Set when Space skips the countdown, so that press isn't also read as
+	 * SHOOT on the following frames. Cleared once Space is released.
+	 */
+	private boolean skipPressHeld;
 	/** Score the level started with, restored by "Restart". */
 	private final int initialScore;
 	/** Lives the level started with (bonus life included), restored by
@@ -512,6 +523,9 @@ public class GameScreen extends Screen {
 		this.quitConfirmYes = false;
 		this.waitForSpaceRelease = false;
 		this.countdownPaused = false;
+		// SCRUM-59: Space held from the previous screen must not skip the countdown.
+		this.countdownSpaceWasDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		this.skipPressHeld = false;
 		// SCRUM-57: a click outside the window while in a menu must not pause the new level.
 		inputManager.consumeFocusLost();
 
@@ -629,7 +643,17 @@ public class GameScreen extends Screen {
 		// Animated skins (GoG); plain skins return the same colour.
 		this.ship.setSkinColor(this.skin.colorAt(System.currentTimeMillis()));
 
+		boolean spaceDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		if (!spaceDown)
+			this.skipPressHeld = false;
 		if (handlePauseInput()) {
+			this.countdownSpaceWasDown = spaceDown;
+			draw();
+			return;
+		}
+		boolean freshSpace = spaceDown && !this.countdownSpaceWasDown;
+		this.countdownSpaceWasDown = spaceDown;
+		if (freshSpace && skipCountdown()) {
 			draw();
 			return;
 		}
@@ -678,8 +702,10 @@ public class GameScreen extends Screen {
 							inputManager.isKeyDown(this.keyBindings
 									.getKey(KeyBindings.Action.MOVE_DOWN))));
 				// Set B chant (SCRUM-84): standing still and holding SHOOT chants instead of shooting.
-				boolean shootHeld = inputManager.isKeyDown(
-						this.keyBindings.getKey(KeyBindings.Action.SHOOT));
+				int shootKey = this.keyBindings.getKey(KeyBindings.Action.SHOOT);
+				// SCRUM-59: the Space press that skipped the countdown doesn't shoot.
+				boolean shootHeld = inputManager.isKeyDown(shootKey)
+						&& !(this.skipPressHeld && shootKey == KeyEvent.VK_SPACE);
 				boolean chanting = this.slashChant != null
 						&& this.slashChant.update(System.currentTimeMillis(),
 						!moveLeft && !moveRight && !moveUp && !moveDown,
@@ -1155,6 +1181,27 @@ public class GameScreen extends Screen {
 		this.isRunning = false;
 	}
 
+	/**
+	 * Ends the level-start countdown now, so the level begins straight
+	 * away (SCRUM-59). Does nothing once the countdown is over.
+	 *
+	 * @return True if the countdown was running and has been skipped.
+	 */
+	private boolean skipCountdown() {
+		if (this.inputDelay.checkFinished() || this.levelFinished)
+			return false;
+		this.inputDelay.finish();
+		this.skipPressHeld = true;
+		this.gameStartTime = System.currentTimeMillis() - INPUT_DELAY;
+		// The level-start warp lands on "GO!", which is now; until then it
+		// hides the ship. A fresh WarpIn has nothing planned but still plays
+		// the respawn warp after a lost life.
+		if (this.warpIn != null)
+			this.warpIn = new engine.WarpIn();
+		this.logger.info("Countdown skipped");
+		return true;
+	}
+
 	/** Resumes the level without consuming paused cooldown time. */
 	private void resumeGameplay() {
 		if (this.paused) {
@@ -1543,9 +1590,9 @@ public class GameScreen extends Screen {
 			drawManager.drawHorizontalLine(this, this.height / 2 + this.height
 					/ 12);
 			drawManager.drawItemHint(this, this.items); // Item System (Team CS)
-			drawManager.drawKeyHints(this,
-					this.keyBindings.keyName(KeyBindings.Action.PAUSE)
-							+ " to pause");
+			drawManager.drawKeyHints(this, "space to skip, "
+					+ this.keyBindings.keyName(KeyBindings.Action.PAUSE)
+					+ " to pause");
 		}
 
 
