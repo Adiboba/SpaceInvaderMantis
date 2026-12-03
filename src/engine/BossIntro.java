@@ -12,7 +12,8 @@ public final class BossIntro {
 			new BossIntro(5, "WARDEN-5", "Keeper of the Outer Ring", 1),
 			new BossIntro(10, "ECLIPSE", "Lord of the Void Fleet", 1),
 			new BossIntro(15, "HIVE WARDEN", "Mother of the Weaver swarm", 1),
-			new BossIntro(20, "ECLIPSE PRIME", "It does not stay dead", 2) };
+			new BossIntro(20, "ECLIPSE PRIME", "It does not stay dead", 2),
+			new BossIntro(25, "GRINMAW", "Dreadnought of the Last Gate", 2) };
 
 	private final int level;
 	private final String name;

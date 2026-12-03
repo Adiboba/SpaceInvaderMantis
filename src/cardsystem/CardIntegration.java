@@ -11,7 +11,8 @@ import java.util.List;
 public final class CardIntegration {
     private static final List<Integer> CAMPAIGN_BOSS_LEVELS = Collections.unmodifiableList(
             Arrays.asList(Integer.valueOf(5), Integer.valueOf(10),
-                    Integer.valueOf(15), Integer.valueOf(20)));
+                    Integer.valueOf(15), Integer.valueOf(20),
+                    Integer.valueOf(25)));
 
     private CardIntegration() { }
 

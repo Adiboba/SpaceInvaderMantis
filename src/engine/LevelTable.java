@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Difficulty of every level of the campaign, in play order (SCRUM-92).
  * Replaces the SETTINGS_LEVEL_n constants that used to live in Core: adding
- * a level is one more row here. Boss levels (5, 10, 15, 20) still need a
+ * a level is one more row here. Boss levels (5, 10, 15, 20, 25) still need a
  * row: the boss uses its speed and shooting frequency, not its formation.
  */
 public final class LevelTable {
@@ -49,7 +49,18 @@ public final class LevelTable {
 			new GameSettings(7, 5, 1, 300, true, 11)
 					.withSpecialEnemies(4, 3).withVerticalMovement(),
 			new GameSettings(5, 4, 9, 400)
-					.withVerticalMovement() }; // 20: Eclipse Prime
+					.withVerticalMovement(), // 20: Eclipse Prime
+			// Sector 5 (levels 21-25): the last gate.
+			new GameSettings(7, 5, 2, 380, false, 11)
+					.withSpecialEnemies(4, 3).withVerticalMovement(),
+			new GameSettings(7, 5, 1, 340, true, 12)
+					.withSpecialEnemies(4, 3).withVerticalMovement(),
+			new GameSettings(7, 5, 1, 300, false, 13)
+					.withSpecialEnemies(3, 4).withVerticalMovement(),
+			new GameSettings(7, 5, 1, 260, true, 14)
+					.withSpecialEnemies(4, 3).withVerticalMovement(),
+			new GameSettings(5, 4, 6, 1100)
+					.withVerticalMovement() }; // 25: Grinmaw Dreadnought
 
 	/** Not instantiated: the table is static data. */
 	private LevelTable() {
