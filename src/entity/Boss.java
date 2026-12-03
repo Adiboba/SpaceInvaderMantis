@@ -25,6 +25,9 @@ public interface Boss {
     /** False while the boss should not be drawn (e.g. flickering). */
     default boolean isVisible() { return true; }
 
+    /** True while the boss is down but coming back, and cannot be hit. */
+    default boolean isReviving() { return false; }
+
     /** True when the freeze item cannot slow this boss (SCRUM-93). */
     default boolean isFreezeImmune() { return false; }
 

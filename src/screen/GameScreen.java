@@ -55,6 +55,7 @@ import entity.Boss;
 import entity.FinalBoss;
 import entity.Dreadnought;
 import entity.Eclipse;
+import entity.EclipsePrime;
 import entity.HiveWarden;
 import entity.Warden;
 import entity.EnemyShipFormation;
@@ -1256,8 +1257,7 @@ public class GameScreen extends Screen {
 	private void playBossDamageSound() {
 		// Level 20 boss: stay silent while it revives (it can't take damage),
 		// but still sound the hit that starts the revive.
-		boolean reviving = this.midBoss instanceof FinalBoss
-				&& ((FinalBoss) this.midBoss).isReviving();
+		boolean reviving = this.midBoss.isReviving();
 		boolean wasReviving = this.bossWasReviving;
 		this.bossWasReviving = reviving;
 		if (reviving && wasReviving)
@@ -1286,7 +1286,7 @@ public class GameScreen extends Screen {
 	/**
 	 * Builds the boss of a boss level (SCRUM-93): stage 5 WARDEN-5
 	 * (SCRUM-120), stage 10 ECLIPSE (SCRUM-121), stage 15 HIVE WARDEN
-	 * (SCRUM-122) and stage 20 reviving final boss.
+	 * (SCRUM-122) and stage 20 ECLIPSE PRIME (SCRUM-123).
 	 *
 	 * @return The boss for the current level.
 	 */
@@ -1299,9 +1299,7 @@ public class GameScreen extends Screen {
 			case 15:
 				return new HiveWarden(this.width / 2);
 			case 20:
-				return new FinalBoss(this.width / 2 - 24, 60,
-						DrawManager.SpriteType.FinalBoss1,
-						FinalBoss.REVIVE_BOSS_HP, true);
+				return new EclipsePrime(this.width / 2);
 			case 25:
 				return new Dreadnought(this.width / 2, this.width);
 			default:

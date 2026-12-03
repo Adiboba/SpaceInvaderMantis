@@ -218,7 +218,9 @@ public final class FinalBossAttackTest {
         GameScreen screen = new GameScreen(new GameState(20, 0, 3, 0, 0, 0),
                 SETTINGS, false, WIDTH, HEIGHT, 60);
         screen.initialize();
-        FinalBoss boss = (FinalBoss) get(screen, "midBoss");
+        // No level uses this boss since SCRUM-123, so the test puts one in.
+        FinalBoss boss = boss(200, 60);
+        set(screen, "midBoss", boss);
         boss.moveBoss(WIDTH, HEIGHT, SETTINGS);
         call(boss, "startBulletRain");
         call(boss, "startTeleport", WIDTH, HEIGHT);
