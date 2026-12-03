@@ -184,6 +184,10 @@ public final class DrawManager {
         Looter,
         /** Item used achievement icon. */
 		ItemCol,
+		/** 15x15 clover silhouette; tinted gold or red for gear-set achievements. */
+		CloverOutline,
+		/** 15x15 inset clover pixels, drawn green over CloverOutline. */
+		CloverFill,
 
 		/** Item icons, 12x12, drawn in the item's colour. */
 		ItemLife,
@@ -203,10 +207,7 @@ public final class DrawManager {
         /*Title screen sprites. */
         Title,
         TAlien,
-        /** 10x10 clover silhouette; tinted gold or red for gear-set achievements. */
-        CloverOutline,
-        /** 10x10 inset clover pixels, drawn green over CloverOutline. */
-        CloverFill
+
 	};
 
 	/**
@@ -291,8 +292,8 @@ public final class DrawManager {
 			spriteMap.put(SpriteType.EnemyShipE1, new boolean[12][8]);
 			spriteMap.put(SpriteType.EnemyShipE2, new boolean[12][8]);
 			// Gear-set achievement clovers: keep in sync with the final bits in res/graphics.
-			spriteMap.put(SpriteType.CloverOutline, new boolean[10][10]);
-			spriteMap.put(SpriteType.CloverFill, new boolean[10][10]);
+			spriteMap.put(SpriteType.CloverOutline, new boolean[15][15]);
+			spriteMap.put(SpriteType.CloverFill, new boolean[15][15]);
 
 			fileManager.loadSprite(spriteMap);
 			logger.info("Finished loading the sprites.");
@@ -504,7 +505,7 @@ public final class DrawManager {
 	}
 
 	/**
-	 * Draws a two-colour 10x10 gear-set clover. The resource masks remain
+	 * Draws a two-colour 15x15 gear-set clover. The resource masks remain
 	 * monochrome, matching the existing res/graphics tinting system.
 	 *
 	 * @param positionX Left edge.
