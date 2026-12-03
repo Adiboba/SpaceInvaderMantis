@@ -497,7 +497,7 @@ public class GameScreen extends Screen {
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
 		this.debris = new BlockField(this.level, this.width, this.height);
-this.background = new StageBackground(this.level, this.width, this.height);
+		this.background = new StageBackground(this.level, this.width, this.height);
 		this.playerZone = this.gameSettings.isVerticalMovement()
 				? new PlayerZone(this.ship.getPositionY()) : null;
 		// Set bonuses (SCRUM-84): a ship with a whole set equipped gets its bonus.
