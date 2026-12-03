@@ -20,7 +20,7 @@ public final class BossFightTest {
 		Bullet shot = new Bullet(0, 0, -6);
 
 		// 1. Every boss level has an intro card; Eclipse Prime has 2 phases.
-		for (int level : new int[] { 5, 10, 15, 20 })
+		for (int level : new int[] { 5, 10, 15, 20, 25 })
 			check(BossIntro.forLevel(level) != null, "level " + level + " needs a boss card");
 		check(BossIntro.forLevel(20).getPhases() == 2, "the stage 20 boss has 2 phases");
 
