@@ -261,8 +261,8 @@ public class GameScreen extends Screen {
 	private int bulletsShot;
 	/** Total ships destroyed by the player. */
 	private int shipsDestroyed;
-    /** Total coins collected by the player. */
-    private int coinsCollected;
+	/** Total coins collected by the player. */
+	private int coinsCollected;
 	/** Moment the game starts. */
 	private long gameStartTime;
 	/** Checks if the level is finished. */
@@ -355,6 +355,17 @@ public class GameScreen extends Screen {
 	 * press is not read again as a choice. Cleared once Space is released.
 	 */
 	private boolean waitForSpaceRelease;
+	/**
+	 * Whether Space was down last frame, so only a fresh press skips the
+	 * level countdown (SCRUM-59). Tracked on paused frames too, so the
+	 * press that picks Resume doesn't skip it as well.
+	 */
+	private boolean countdownSpaceWasDown;
+	/**
+	 * Set when Space skips the countdown, so that press isn't also read as
+	 * SHOOT on the following frames. Cleared once Space is released.
+	 */
+	private boolean skipPressHeld;
 	/** Score the level started with, restored by "Restart". */
 	private final int initialScore;
 	/** Lives the level started with (bonus life included), restored by
@@ -376,6 +387,8 @@ public class GameScreen extends Screen {
 
 	/** Boss encounter; normal stages use enemyShipFormation instead. */
 	private Boss midBoss;
+	/** True if the level 20 boss was reviving at the last boss hit sound. */
+	private boolean bossWasReviving;
 	/** Freeze slows the boss instead of stopping it (SCRUM-60). */
 	private final StatusEffect bossStatus = new StatusEffect();
 
@@ -413,7 +426,7 @@ public class GameScreen extends Screen {
 		this.shipsDestroyed = gameState.getShipsDestroyed();
 		this.pendingDiamonds = gameState.getPendingDiamonds();
 		this.levelsCompletedRun = gameState.getLevelsCompletedRun();
-        this.coinsCollected = gameState.getCoinsCollected();
+		this.coinsCollected = gameState.getCoinsCollected();
 		this.tookDamage = false;
 
 
@@ -444,6 +457,7 @@ public class GameScreen extends Screen {
 		// Distinct mid-boss and final boss encounters.
 		if (engine.BossIntro.forLevel(this.level) != null) {
 			this.midBoss = createBoss();
+			this.bossWasReviving = false;
 		} else {
 			this.enemyShipFormation = new EnemyShipFormation(this.gameSettings);
 			this.enemyShipFormation.attach(this);
@@ -509,6 +523,9 @@ public class GameScreen extends Screen {
 		this.quitConfirmYes = false;
 		this.waitForSpaceRelease = false;
 		this.countdownPaused = false;
+		// SCRUM-59: Space held from the previous screen must not skip the countdown.
+		this.countdownSpaceWasDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		this.skipPressHeld = false;
 		// SCRUM-57: a click outside the window while in a menu must not pause the new level.
 		inputManager.consumeFocusLost();
 
@@ -584,7 +601,7 @@ public class GameScreen extends Screen {
 
 	/** Difference between a card-modified profile value and the live ship's base value. */
 	private static double statBonus(final Map<String, Double> stats, final String key,
-			final double baseValue) {
+									final double baseValue) {
 		Double effective = stats == null ? null : stats.get(key);
 		return effective == null ? 0.0 : effective.doubleValue() - baseValue;
 	}
@@ -626,7 +643,17 @@ public class GameScreen extends Screen {
 		// Animated skins (GoG); plain skins return the same colour.
 		this.ship.setSkinColor(this.skin.colorAt(System.currentTimeMillis()));
 
+		boolean spaceDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
+		if (!spaceDown)
+			this.skipPressHeld = false;
 		if (handlePauseInput()) {
+			this.countdownSpaceWasDown = spaceDown;
+			draw();
+			return;
+		}
+		boolean freshSpace = spaceDown && !this.countdownSpaceWasDown;
+		this.countdownSpaceWasDown = spaceDown;
+		if (freshSpace && skipCountdown()) {
 			draw();
 			return;
 		}
@@ -675,12 +702,14 @@ public class GameScreen extends Screen {
 							inputManager.isKeyDown(this.keyBindings
 									.getKey(KeyBindings.Action.MOVE_DOWN))));
 				// Set B chant (SCRUM-84): standing still and holding SHOOT chants instead of shooting.
-				boolean shootHeld = inputManager.isKeyDown(
-						this.keyBindings.getKey(KeyBindings.Action.SHOOT));
+				int shootKey = this.keyBindings.getKey(KeyBindings.Action.SHOOT);
+				// SCRUM-59: the Space press that skipped the countdown doesn't shoot.
+				boolean shootHeld = inputManager.isKeyDown(shootKey)
+						&& !(this.skipPressHeld && shootKey == KeyEvent.VK_SPACE);
 				boolean chanting = this.slashChant != null
 						&& this.slashChant.update(System.currentTimeMillis(),
-								!moveLeft && !moveRight && !moveUp && !moveDown,
-								shootHeld);
+						!moveLeft && !moveRight && !moveUp && !moveDown,
+						shootHeld);
 				if (chanting && this.slashChant.tryRelease(
 						System.currentTimeMillis(),
 						this.ship.getPositionX() + this.ship.getWidth() / 2,
@@ -706,10 +735,10 @@ public class GameScreen extends Screen {
 					Set<Bullet> bulletsBeforeSet = new HashSet<Bullet>(this.bullets);
 					CardAPI.ProjectilePattern pattern = cardEffects.getSpreadProjectiles() > 1
 							? cardApi.createProjectilePattern(
-									this.ship.getPositionX() + this.ship.getWidth() / 2.0,
-									this.ship.getPositionY(),
-									this.ship.getPositionX() + this.ship.getWidth() / 2.0,
-									this.ship.getPositionY() - 100.0) : null;
+							this.ship.getPositionX() + this.ship.getWidth() / 2.0,
+							this.ship.getPositionY(),
+							this.ship.getPositionX() + this.ship.getWidth() / 2.0,
+							this.ship.getPositionY() - 100.0) : null;
 					if (this.ship.shoot(this.bullets, pattern)) {
 						this.bulletsShot += this.bullets.size() - bulletsBefore;
 						for (Bullet fired : this.bullets) {
@@ -817,7 +846,7 @@ public class GameScreen extends Screen {
 										== this.itemsUsedAtLevelStart));
 				showUnlockedAchievement(Core.getAchievementManager()
 						.recordLevelCompleted(this.level));
-                showUnlockedAchievement(Core.getAchievementManager().recordRunCoins(this.coinsCollected));
+				showUnlockedAchievement(Core.getAchievementManager().recordRunCoins(this.coinsCollected));
 
 				showUnlockedAchievement(Core.getAchievementManager()
 						.recordLevelCompleted(
@@ -1152,6 +1181,27 @@ public class GameScreen extends Screen {
 		this.isRunning = false;
 	}
 
+	/**
+	 * Ends the level-start countdown now, so the level begins straight
+	 * away (SCRUM-59). Does nothing once the countdown is over.
+	 *
+	 * @return True if the countdown was running and has been skipped.
+	 */
+	private boolean skipCountdown() {
+		if (this.inputDelay.checkFinished() || this.levelFinished)
+			return false;
+		this.inputDelay.finish();
+		this.skipPressHeld = true;
+		this.gameStartTime = System.currentTimeMillis() - INPUT_DELAY;
+		// The level-start warp lands on "GO!", which is now; until then it
+		// hides the ship. A fresh WarpIn has nothing planned but still plays
+		// the respawn warp after a lost life.
+		if (this.warpIn != null)
+			this.warpIn = new engine.WarpIn();
+		this.logger.info("Countdown skipped");
+		return true;
+	}
+
 	/** Resumes the level without consuming paused cooldown time. */
 	private void resumeGameplay() {
 		if (this.paused) {
@@ -1173,26 +1223,63 @@ public class GameScreen extends Screen {
 		this.pauseStartedAt = 0;
 		this.countdownPaused = false;
 	}
-    /**
-     * Picks the background music for the current level: one theme per boss,
-     * the normal game music otherwise.
-     *
-     * @return Music track for this level.
-     */
-    private Sound levelBgm() {
-        if (engine.BossIntro.forLevel(this.level) == null)
-            return Sound.BGM_GAME;
-        switch (this.level) {
-            case 5:
-                return Sound.BGM_BOSS_1;
-            case 15:
-                return Sound.BGM_BOSS_2;
-            case 20:
-                return Sound.BGM_BOSS_3;
-            default:
-                return Sound.BGM_BOSS_4;
-        }
-    }
+	/**
+	 * Picks the background music for the current level: one theme per boss,
+	 * the normal game music otherwise.
+	 *
+	 * @return Music track for this level.
+	 */
+	private Sound levelBgm() {
+		if (engine.BossIntro.forLevel(this.level) == null)
+			return Sound.BGM_GAME;
+		switch (this.level) {
+			case 5:
+				return Sound.BGM_BOSS_LEVEL5;
+			case 10:
+				return Sound.BGM_BOSS_LEVEL10;
+			case 15:
+				return Sound.BGM_BOSS_LEVEL15;
+			default:
+				return Sound.BGM_BOSS_LEVEL20;
+		}
+	}
+
+	/**
+	 * Plays the boss sound after the boss took damage: its death sound if
+	 * that hit emptied its HP, otherwise its hit sound. The level 20 boss
+	 * only counts as destroyed after its revive, so its death sound plays
+	 * on the real final hit.
+	 */
+	private void playBossDamageSound() {
+		// Level 20 boss: stay silent while it revives (it can't take damage),
+		// but still sound the hit that starts the revive.
+		boolean reviving = this.midBoss instanceof FinalBoss
+				&& ((FinalBoss) this.midBoss).isReviving();
+		boolean wasReviving = this.bossWasReviving;
+		this.bossWasReviving = reviving;
+		if (reviving && wasReviving)
+			return;
+		Sound sound;
+		if (this.midBoss.isDestroyed()) {
+			switch (this.level) {
+				case 5: sound = Sound.BOSS_LEVEL5_DEATH; break;
+				case 10: sound = Sound.BOSS_LEVEL10_DEATH; break;
+				case 15: sound = Sound.BOSS_LEVEL15_DEATH; break;
+				case 20: sound = Sound.BOSS_LEVEL20_DEATH; break;
+				default: return;
+			}
+		} else {
+			switch (this.level) {
+				case 5: sound = Sound.BOSS_LEVEL5_HIT; break;
+				case 10: sound = Sound.BOSS_LEVEL10_HIT; break;
+				case 15: sound = Sound.BOSS_LEVEL15_HIT; break;
+				case 20: sound = Sound.BOSS_LEVEL20_HIT; break;
+				default: return;
+			}
+		}
+		SoundManager.getInstance().playSfx(sound);
+	}
+
 	/**
 	 * Builds the boss of a boss level (SCRUM-93): stage 5 mid boss, stage 10
 	 * final boss, stage 15 Hive Warden and stage 20 reviving final boss.
@@ -1201,19 +1288,19 @@ public class GameScreen extends Screen {
 	 */
 	private Boss createBoss() {
 		switch (this.level) {
-		case 5:
-			return new MidBoss(this.width / 2 - 16, 60,
-					DrawManager.SpriteType.MidBoss1);
-		case 15:
-			return new MidBoss(this.width / 2 - 16, 60,
-					DrawManager.SpriteType.MidBoss1, MidBoss.HIVE_HP, true);
-		case 20:
-			return new FinalBoss(this.width / 2 - 24, 60,
-					DrawManager.SpriteType.FinalBoss1,
-					FinalBoss.REVIVE_BOSS_HP, true);
-		default:
-			return new FinalBoss(this.width / 2 - 24, 60,
-					DrawManager.SpriteType.FinalBoss1);
+			case 5:
+				return new MidBoss(this.width / 2 - 16, 60,
+						DrawManager.SpriteType.MidBoss1);
+			case 15:
+				return new MidBoss(this.width / 2 - 16, 60,
+						DrawManager.SpriteType.MidBoss1, MidBoss.HIVE_HP, true);
+			case 20:
+				return new FinalBoss(this.width / 2 - 24, 60,
+						DrawManager.SpriteType.FinalBoss1,
+						FinalBoss.REVIVE_BOSS_HP, true);
+			default:
+				return new FinalBoss(this.width / 2 - 24, 60,
+						DrawManager.SpriteType.FinalBoss1);
 		}
 	}
 
@@ -1335,7 +1422,7 @@ public class GameScreen extends Screen {
 			graphics.setColor(new Color(80, 210, 255));
 			graphics.fillRect(barX + 1, barY + 1,
 					Math.max(0, Math.min(barWidth - 2,
-						(int) Math.round((barWidth - 2) * this.cardLaserChargeProgress))), 7);
+							(int) Math.round((barWidth - 2) * this.cardLaserChargeProgress))), 7);
 			graphics.setColor(Color.WHITE);
 			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
 			String chargingLabel = "LASER CHARGING";
@@ -1346,7 +1433,7 @@ public class GameScreen extends Screen {
 			graphics.setColor(new Color(160, 245, 205));
 			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));
 			graphics.drawString(this.cardNotice, (this.width
-					- graphics.getFontMetrics().stringWidth(this.cardNotice)) / 2,
+							- graphics.getFontMetrics().stringWidth(this.cardNotice)) / 2,
 					this.height - 58);
 		}
 		CardAPI api = Core.getCardSystem().api();
@@ -1355,7 +1442,7 @@ public class GameScreen extends Screen {
 			graphics.setColor(new Color(235, 170, 190));
 			graphics.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
 			graphics.drawString(this.keyBindings.keyName(KeyBindings.Action.DOOM)
-                    + ": ACTIVATE DOOM", this.width - 154, 94);
+					+ ": ACTIVATE DOOM", this.width - 154, 94);
 		}
 	}
 
@@ -1503,9 +1590,9 @@ public class GameScreen extends Screen {
 			drawManager.drawHorizontalLine(this, this.height / 2 + this.height
 					/ 12);
 			drawManager.drawItemHint(this, this.items); // Item System (Team CS)
-			drawManager.drawKeyHints(this,
-					this.keyBindings.keyName(KeyBindings.Action.PAUSE)
-							+ " to pause");
+			drawManager.drawKeyHints(this, "space to skip, "
+					+ this.keyBindings.keyName(KeyBindings.Action.PAUSE)
+					+ " to pause");
 		}
 
 
@@ -1598,7 +1685,7 @@ public class GameScreen extends Screen {
 						if (this.slashChant != null) // a hit breaks the Set B chant (SCRUM-84)
 							this.slashChant.cancel();
 						this.lives--;
-                        PlayerSounds.playHit(this.lives); // <-- Ajout du son
+						PlayerSounds.playHit(this.lives); // <-- Ajout du son
 						this.tookDamage = true; // Survivor tiers (Mantis)
 						GameEvents.emit(GameEvents.Type.PLAYER_HIT, this.lives); // AUTHORED BY: VFX TEAM (Effection)
 						this.logger.info("Hit on player ship, " + this.lives
@@ -1611,6 +1698,7 @@ public class GameScreen extends Screen {
 							&& !this.midBoss.isDestroyed()
 							&& checkCollision(bullet, (Entity) this.midBoss)) {
 						addCardAdjustedScore(this.midBoss.manageCollisionsBoss(bullet));
+						playBossDamageSound();
 						if (this.midBoss.isDestroyed()) {
 							this.shipsDestroyed++;
 							this.screenShake.trigger();
@@ -1838,6 +1926,7 @@ public class GameScreen extends Screen {
 			if ("card-boss".equals(targetId)) {
 				if (this.midBoss != null && !this.midBoss.isDestroyed()) {
 					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
+					playBossDamageSound();
 					if (this.midBoss.isDestroyed()) {
 						this.shipsDestroyed++;
 						showUnlockedAchievement(Core.getAchievementManager().recordBossDefeated());
@@ -1848,7 +1937,7 @@ public class GameScreen extends Screen {
 			}
 			EnemyShip enemyShip = findCardEnemy(targetId);
 			if (enemyShip != null && enemyShip.takeDamage(
-						Math.max(1, (int) Math.round(beam.getDamageMultiplier())))) {
+					Math.max(1, (int) Math.round(beam.getDamageMultiplier())))) {
 				if (enemyShip == this.enemyShipSpecial) {
 					defeatSpecialShip(enemyShip);
 				} else {
@@ -1872,6 +1961,7 @@ public class GameScreen extends Screen {
 			if ("card-boss".equals(action.getTargetId())) {
 				if (this.midBoss != null && !this.midBoss.isDestroyed()) {
 					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
+					playBossDamageSound();
 					if (this.midBoss.isDestroyed()) {
 						this.shipsDestroyed++;
 						showUnlockedAchievement(Core.getAchievementManager().recordBossDefeated());
@@ -1909,11 +1999,12 @@ public class GameScreen extends Screen {
 			Entity boss = (Entity) this.midBoss;
 			if (!this.midBoss.isDestroyed()
 					&& this.slashChant.touches(boss.getPositionX(), boss.getPositionY(),
-							boss.getWidth(), boss.getHeight())
+					boss.getWidth(), boss.getHeight())
 					&& this.slashChant.takeBossHit()) {
 				// Heavy damage, not a kill: a few hits at once, like that many bullets.
 				for (int i = 0; i < SlashChant.BOSS_DAMAGE && !this.midBoss.isDestroyed(); i++)
 					addCardAdjustedScore(this.midBoss.manageCollisionsBoss(null));
+				playBossDamageSound();
 				this.screenShake.trigger();
 				if (this.midBoss.isDestroyed()) {
 					this.shipsDestroyed++;
@@ -1928,8 +2019,8 @@ public class GameScreen extends Screen {
 		for (EnemyShip enemyShip : this.enemyShipFormation)
 			if (!enemyShip.isDestroyed()
 					&& this.slashChant.touches(enemyShip.getPositionX(),
-							enemyShip.getPositionY(), enemyShip.getWidth(),
-							enemyShip.getHeight())
+					enemyShip.getPositionY(), enemyShip.getWidth(),
+					enemyShip.getHeight())
 					&& enemyShip.takeDamage(enemyShip.getHealth()))
 				defeatEnemy(enemyShip);
 	}
