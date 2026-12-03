@@ -52,10 +52,10 @@ import entity.Coin;
 import entity.CoinPool;
 import entity.EnemyShip;
 import entity.Boss;
-import entity.MidBoss;
 import entity.FinalBoss;
 import entity.Dreadnought;
 import entity.Eclipse;
+import entity.HiveWarden;
 import entity.Warden;
 import entity.EnemyShipFormation;
 import entity.Entity;
@@ -1285,8 +1285,8 @@ public class GameScreen extends Screen {
 
 	/**
 	 * Builds the boss of a boss level (SCRUM-93): stage 5 WARDEN-5
-	 * (SCRUM-120), stage 10 ECLIPSE (SCRUM-121), stage 15 Hive Warden and
-	 * stage 20 reviving final boss.
+	 * (SCRUM-120), stage 10 ECLIPSE (SCRUM-121), stage 15 HIVE WARDEN
+	 * (SCRUM-122) and stage 20 reviving final boss.
 	 *
 	 * @return The boss for the current level.
 	 */
@@ -1297,8 +1297,7 @@ public class GameScreen extends Screen {
 			case 10:
 				return new Eclipse(this.width / 2);
 			case 15:
-				return new MidBoss(this.width / 2 - 16, 60,
-						DrawManager.SpriteType.MidBoss1, MidBoss.HIVE_HP, true);
+				return new HiveWarden(this.width / 2);
 			case 20:
 				return new FinalBoss(this.width / 2 - 24, 60,
 						DrawManager.SpriteType.FinalBoss1,
@@ -1690,7 +1689,13 @@ public class GameScreen extends Screen {
 				}
 			} else {
 				if (this.midBoss != null) {
-					if (this.midBoss != null
+					// Boss parts such as shield drones take the shot first (SCRUM-122).
+					int partPoints = this.midBoss.isDestroyed() ? -1
+							: this.midBoss.hitPart(bullet);
+					if (partPoints >= 0) {
+						addCardAdjustedScore(partPoints);
+						recyclable.add(bullet);
+					} else if (this.midBoss != null
 							&& !this.midBoss.isDestroyed()
 							&& checkCollision(bullet, (Entity) this.midBoss)) {
 						addCardAdjustedScore(this.midBoss.manageCollisionsBoss(bullet));
