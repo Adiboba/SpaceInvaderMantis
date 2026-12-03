@@ -31,6 +31,8 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	private boolean isClick;
 	/** Whether the left mouse button is held down. */
 	private volatile boolean leftMousePressed;
+	/** Whether the window lost focus since a screen last asked (SCRUM-57). */
+	private volatile boolean focusLost;
 
 	/**
 	 * Private constructor.
@@ -94,6 +96,27 @@ public final class InputManager implements KeyListener, MouseMotionListener, Mou
 	@Override
 	public void keyTyped(final KeyEvent key) {
 
+	}
+
+	/**
+	 * Called when the game window loses focus (SCRUM-57). Keys held at that
+	 * moment never get their release event, so they are let go here;
+	 * otherwise the ship would keep moving or shooting on its own.
+	 */
+	public void windowFocusLost() {
+		java.util.Arrays.fill(keys, false);
+		this.focusLost = true;
+	}
+
+	/**
+	 * Returns whether the window lost focus since the last call, and forgets it.
+	 *
+	 * @return true once per focus loss.
+	 */
+	public boolean consumeFocusLost() {
+		boolean lost = this.focusLost;
+		this.focusLost = false;
+		return lost;
 	}
 
 	/**

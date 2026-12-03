@@ -20,6 +20,12 @@ public class GameSettings {
 	private int twoHitEnemyCount;
 	/** Whether the whole formation moves diagonally (Team A1). */
 	private boolean diagonalMovement;
+	/** Weaver enemies (zigzag bullets) in the bottom row (SCRUM-28). */
+	private int weaverCount;
+	/** Lancer enemies (charged lance) in the bottom row (SCRUM-28). */
+	private int lancerCount;
+	/** Whether the ship may also move up and down (SCRUM-92). */
+	private boolean verticalMovement;
 
 	/**
 	 * Constructor.
@@ -122,6 +128,55 @@ public class GameSettings {
 	 */
 	public final boolean isDiagonalMovement() {
 		return diagonalMovement;
+	}
+
+	/**
+	 * Adds Weaver and Lancer enemies to this level (SCRUM-28). They replace
+	 * ordinary enemies in the bottom row, so together they must fit in it.
+	 *
+	 * @param weavers
+	 *            Number of Weavers (zigzag bullets).
+	 * @param lancers
+	 *            Number of Lancers (charged lance).
+	 * @return These settings, so the call can follow the constructor.
+	 */
+	public final GameSettings withSpecialEnemies(final int weavers,
+			final int lancers) {
+		if (weavers < 0 || lancers < 0
+				|| weavers + lancers > this.formationWidth
+				|| weavers + lancers + this.twoHitEnemyCount
+						>= this.formationWidth * this.formationHeight)
+			throw new IllegalArgumentException(
+					"Special enemies must fit in the bottom row");
+		this.weaverCount = weavers;
+		this.lancerCount = lancers;
+		return this;
+	}
+
+	/**
+	 * Lets the ship move up and down inside the bottom zone on this level
+	 * (SCRUM-92).
+	 *
+	 * @return These settings, so the call can follow the constructor.
+	 */
+	public final GameSettings withVerticalMovement() {
+		this.verticalMovement = true;
+		return this;
+	}
+
+	/** @return Whether the ship may also move up and down. */
+	public final boolean isVerticalMovement() {
+		return this.verticalMovement;
+	}
+
+	/** @return Number of Weaver enemies in the bottom row. */
+	public final int getWeaverCount() {
+		return this.weaverCount;
+	}
+
+	/** @return Number of Lancer enemies in the bottom row. */
+	public final int getLancerCount() {
+		return this.lancerCount;
 	}
 
 }

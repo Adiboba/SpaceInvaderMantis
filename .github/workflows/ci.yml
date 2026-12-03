@@ -25,6 +25,22 @@ jobs:
       - name: Check resources referenced by code exist
         run: test -f res/graphics && test -f res/scores
 
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install virtual display
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+
+      - name: Compile and run all JUnit 5 tests
+        run: bash scripts/test.sh
+
   # Runs the game for a few seconds on a virtual display and fails if it
   # throws. Compiling is not enough: a missing font made the game die on the
   # first frame while the window stayed open, which looked like a white screen

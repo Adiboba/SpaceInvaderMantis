@@ -23,6 +23,10 @@ public class Bullet extends Entity {
 	private int speed;
 	/** Horizontal speed of the bullet, positive is right. Usually zero. */
 	private int speedX;
+	/** Frames between left/right flips of a zigzag bullet; 0 = straight. */
+	private int zigzagFrames;
+	/** Frames since the last flip. */
+	private int zigzagCounter;
 
 	/**
 	 * Constructor, establishes the bullet's properties.
@@ -74,6 +78,10 @@ public class Bullet extends Entity {
 	 * Updates the bullet's position.
 	 */
 	public final void update() {
+		if (this.zigzagFrames > 0 && ++this.zigzagCounter >= this.zigzagFrames) {
+			this.zigzagCounter = 0;
+			this.speedX = -this.speedX;
+		}
 		this.positionX += this.speedX;
 		this.positionY += this.speed;
 	}
@@ -114,5 +122,20 @@ public class Bullet extends Entity {
 	 */
 	public final int getSpeedX() {
 		return this.speedX;
+	}
+
+	/**
+	 * Makes the bullet zigzag around its start column (Weaver, SCRUM-28).
+	 *
+	 * @param frames
+	 *            Frames between direction flips; 0 makes it straight again.
+	 * @param sideSpeed
+	 *            Horizontal speed while zigzagging.
+	 */
+	public final void setZigzag(final int frames, final int sideSpeed) {
+		this.zigzagFrames = frames;
+		// Start half-way so the bullet swings evenly around its column.
+		this.zigzagCounter = frames / 2;
+		this.speedX = sideSpeed;
 	}
 }

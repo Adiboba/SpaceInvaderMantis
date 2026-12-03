@@ -6,6 +6,7 @@ import java.util.Iterator;
 import java.util.Set;
 
 import engine.DrawManager.SpriteType;
+import engine.KeyBindings;
 import entity.Bullet;
 import entity.BulletPool;
 import entity.EnemyShip;
@@ -20,7 +21,8 @@ public final class TutorialScreen extends Screen {
     private Ship ship;
     private EnemyShip enemy;
     private final Set<Bullet> bullets = new HashSet<Bullet>();
-    private boolean enterWasDown;
+    /** Whether SPACE was down last frame, so only a fresh press starts Stage 1 (SCRUM-58). */
+    private boolean startWasDown;
     private boolean skipWasDown;
 
     public TutorialScreen(final int width, final int height, final int fps) {
@@ -33,7 +35,7 @@ public final class TutorialScreen extends Screen {
         step = Step.MOVE;
         enemy = null;
         returnCode = 1;
-        enterWasDown = inputManager.isKeyDown(KeyEvent.VK_ENTER);
+        startWasDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
         skipWasDown = inputManager.isKeyDown(KeyEvent.VK_S);
         inputDelay.reset();
     }
@@ -51,7 +53,7 @@ public final class TutorialScreen extends Screen {
 
     @Override
     protected void update() {
-        boolean enterDown = inputManager.isKeyDown(KeyEvent.VK_ENTER);
+        boolean startDown = inputManager.isKeyDown(KeyEvent.VK_SPACE);
         boolean skipDown = inputManager.isKeyDown(KeyEvent.VK_S);
         if (inputManager.isKeyDown(KeyEvent.VK_ESCAPE)) {
             returnCode = 1;
@@ -68,8 +70,9 @@ public final class TutorialScreen extends Screen {
         skipWasDown = skipDown;
         if (inputDelay.checkFinished()) {
             if (step == Step.COMPLETE) {
-                // Require a fresh press so a held key cannot skip the message.
-                if (enterDown && !enterWasDown) {
+                // Require a fresh press: SPACE is also the fire key, so the shot that
+                // finished the practice must be released before it can start Stage 1.
+                if (startDown && !startWasDown) {
                     returnCode = 2;
                     isRunning = false;
                 }
@@ -77,16 +80,17 @@ public final class TutorialScreen extends Screen {
                 updatePractice();
             }
         }
-        enterWasDown = enterDown;
+        startWasDown = startDown;
         draw();
     }
 
     private void updatePractice() {
         int oldX = ship.getPositionX();
-        boolean left = inputManager.isKeyDown(KeyEvent.VK_LEFT)
-                || inputManager.isKeyDown(KeyEvent.VK_A);
-        boolean right = inputManager.isKeyDown(KeyEvent.VK_RIGHT)
-                || inputManager.isKeyDown(KeyEvent.VK_D);
+        KeyBindings keys = KeyBindings.getInstance();
+        boolean left = inputManager.isKeyDown(
+                keys.getKey(KeyBindings.Action.MOVE_LEFT));
+        boolean right = inputManager.isKeyDown(
+                keys.getKey(KeyBindings.Action.MOVE_RIGHT));
         if (left && !right && oldX - ship.getSpeed() >= 1) {
             ship.moveLeft();
         } else if (right && !left
@@ -99,7 +103,8 @@ public final class TutorialScreen extends Screen {
             enemy = new EnemyShip(width / 2 - 12, height / 2,
                     SpriteType.EnemyShipA1);
         }
-        if (step != Step.MOVE && inputManager.isKeyDown(KeyEvent.VK_SPACE)
+        if (step != Step.MOVE
+                && inputManager.isKeyDown(keys.getKey(KeyBindings.Action.SHOOT))
                 && ship.shoot(bullets)) {
             step = Step.DEFEAT;
         }
@@ -142,10 +147,15 @@ public final class TutorialScreen extends Screen {
         String instruction;
         switch (step) {
         case MOVE:
-            instruction = "1/3  Move: A/D or LEFT/RIGHT";
+            instruction = "1/3  Move: "
+                    + KeyBindings.getInstance().keyName(KeyBindings.Action.MOVE_LEFT)
+                    + "/"
+                    + KeyBindings.getInstance().keyName(KeyBindings.Action.MOVE_RIGHT);
             break;
         case SHOOT:
-            instruction = "2/3  Press SPACE to fire";
+            instruction = "2/3  Press "
+                    + KeyBindings.getInstance().keyName(KeyBindings.Action.SHOOT)
+                    + " to fire";
             break;
         case DEFEAT:
             instruction = "3/3  Defeat the practice enemy";
@@ -154,19 +164,19 @@ public final class TutorialScreen extends Screen {
             instruction = "Tutorial complete!";
             break;
         }
-        drawManager.drawCenteredRegularString(this, instruction, 105);
+        drawManager.drawCenteredRegularString(this, instruction, 160);
         if (step == Step.COMPLETE) {
             drawManager.drawCenteredRegularString(this,
-                    "Stronger enemies and bosses", 150);
+                    "Stronger enemies and bosses", 230);
             drawManager.drawCenteredRegularString(this,
-                    "await in later stages.", 175);
+                    "await in later stages.", 265);
             drawManager.drawCenteredRegularString(this,
-                    "Press ENTER to start Stage 1", 220);
+                    "Press SPACE to start Stage 1", 330);
         } else {
             drawManager.drawCenteredRegularString(this,
-                    "Clear the wave to finish.", 140);
+                    "Clear the wave to finish.", 230);
             drawManager.drawCenteredRegularString(this,
-                    "Practice enemy will not attack.", 165);
+                    "Practice enemy will not attack.", 265);
         }
         drawManager.drawEntity(ship, ship.getPositionX(), ship.getPositionY());
         if (enemy != null) {

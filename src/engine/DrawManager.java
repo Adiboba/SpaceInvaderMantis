@@ -28,6 +28,8 @@ import entity.Ship;
 import item.ItemAPI;
 import item.ItemSystem;
 
+import static java.awt.SystemColor.text;
+
 /**
  * Manages screen drawing.
  *
@@ -52,11 +54,20 @@ public final class DrawManager {
 	private static BufferedImage backBuffer;
 	/** Top of the item panel, right below the HUD line (Team CS). */
 	private static final int ITEM_PANEL_TOP = 43;
-	private static final int ITEM_SLOT_HEIGHT = 16;
+	private static final int ITEM_SLOT_HEIGHT = 32;
+	/** Item slot icons are rendered at 2x so they fill the larger slots. */
+	private static final int ITEM_SLOT_ICON_SIZE = 24;
+	private static final int ITEM_SLOT_ICON_SCALE = 2;
 	/** Item panel font size: small and fixed so the panel fits one line. */
-	private static final float ITEM_FONT_SIZE = 9f;
+	private static final float ITEM_FONT_SIZE = 8f;
 	/** Item notice baseline, measured up from the bottom of the screen. */
 	private static final int ITEM_NOTICE_BOTTOM_OFFSET = 60;
+	/** Item icons are square sprites of this many pixels. */
+	private static final int ITEM_ICON_SIZE = 12;
+	/** Space between an effect's icon and its "x2" / "8s" text. */
+	private static final int ITEM_ICON_GAP = 2;
+	/** Smallest space between a falling item's icon and the edge of its box. */
+	private static final int ITEM_DROP_PADDING = 4;
 	/** The shield bubble blinks during this many last milliseconds. */
 	private static final long SHIELD_BLINK_MILLIS = 2000;
 	/** Current world offset X (screen shake). */
@@ -64,10 +75,17 @@ public final class DrawManager {
 	/** Current world offset Y (screen shake). */
 	private static int worldOffsetY;
 	/** Normal sized font. */
+    private static final float REGULAR_FONT_SIZE= 14;
 	private static Font fontRegular;
 	/** Normal sized font properties. */
 	private static FontMetrics fontRegularMetrics;
+    /**Medium sized font.(Bigger than small, smaller than regular) */
+    private static final float MEDIUM_FONT_SIZE = 12f;
+    private static Font fontMedium;
+    /** Big sized font properties. */
+    private FontMetrics fontMediumMetrics;
 	/** Big sized font. */
+    private static final float BIG_FONT_SIZE = 18f;
 	private static Font fontBig;
 	/** Big sized font properties. */
 	private static FontMetrics fontBigMetrics;
@@ -102,6 +120,12 @@ public final class DrawManager {
 		EnemyShipC1,
 		/** Third enemy ship - second form. */
 		EnemyShipC2,
+		/** Weaver enemy, zigzag bullets (SCRUM-28). */
+		EnemyShipD1,
+		EnemyShipD2,
+		/** Lancer enemy, charged lance (SCRUM-28). */
+		EnemyShipE1,
+		EnemyShipE2,
 		/** Bonus ship. */
 		EnemyShipSpecial,
 		/** Destroyed enemy ship. */
@@ -160,11 +184,29 @@ public final class DrawManager {
         Looter,
         /** Item used achievement icon. */
 		ItemCol,
+
+		/** Item icons, 12x12, drawn in the item's colour. */
+		ItemLife,
+		ItemShield,
+		ItemRapidFire,
+		ItemBulletSpeed,
+		ItemFreeze,
+		ItemBoost,
+		ItemScoreBoost,
+
 		/** Bouncing boss animation frames. */
 		MidBoss1,
 		MidBoss2,
 		FinalBoss1,
-		FinalBoss2
+		FinalBoss2,
+
+        /*Title screen sprites. */
+        Title,
+        TAlien,
+        /** 10x10 clover silhouette; tinted gold or red for gear-set achievements. */
+        CloverOutline,
+        /** 10x10 inset clover pixels, drawn green over CloverOutline. */
+        CloverFill
 	};
 
 	/**
@@ -212,6 +254,14 @@ public final class DrawManager {
 			spriteMap.put(SpriteType.Accuracytarget, new boolean[11][11]);
             spriteMap.put(SpriteType.Looter, new boolean[11][11]);
 			spriteMap.put(SpriteType.ItemCol, new boolean[12][12]);
+			// Item icons: same order as in res/graphics.
+			spriteMap.put(SpriteType.ItemLife, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemShield, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemRapidFire, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemBulletSpeed, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemFreeze, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemBoost, new boolean[12][12]);
+			spriteMap.put(SpriteType.ItemScoreBoost, new boolean[12][12]);
 			spriteMap.put(SpriteType.MidBoss1, new boolean[16][10]);
 			spriteMap.put(SpriteType.MidBoss2, new boolean[16][10]);
 			spriteMap.put(SpriteType.FinalBoss1, new boolean[24][16]);
@@ -231,28 +281,44 @@ public final class DrawManager {
 			spriteMap.put(SpriteType.ShipSkinD2, new boolean[13][8]);
 			spriteMap.put(SpriteType.ShipSkinD3, new boolean[13][8]);
 
+            //Title Screen
+            spriteMap.put(SpriteType.Title, new boolean[96][40]);
+            spriteMap.put(SpriteType.TAlien, new boolean[96][40]);
+
+			// New enemies (Mantis, SCRUM-28)
+			spriteMap.put(SpriteType.EnemyShipD1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipD2, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE1, new boolean[12][8]);
+			spriteMap.put(SpriteType.EnemyShipE2, new boolean[12][8]);
+			// Gear-set achievement clovers: keep in sync with the final bits in res/graphics.
+			spriteMap.put(SpriteType.CloverOutline, new boolean[10][10]);
+			spriteMap.put(SpriteType.CloverFill, new boolean[10][10]);
+
 			fileManager.loadSprite(spriteMap);
 			logger.info("Finished loading the sprites.");
 
 			// Font loading.
-			fontRegular = fileManager.loadFont(14f);
-			fontBig = fileManager.loadFont(24f);
+			fontRegular = fileManager.loadFont(REGULAR_FONT_SIZE);
+			fontBig = fileManager.loadFont(BIG_FONT_SIZE);
+            fontMedium = fileManager.loadFont(MEDIUM_FONT_SIZE);
 			logger.info("Finished loading the fonts.");
 
 		} catch (IOException e) {
 			logger.warning("Loading failed: " + e.getMessage());
-			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, 14);
-			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, 24);
+			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(REGULAR_FONT_SIZE));
+			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(BIG_FONT_SIZE));
+            fontMedium = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(MEDIUM_FONT_SIZE));
 		} catch (FontFormatException e) {
 			logger.warning("Font formating failed.");
-			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, 14);
-			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, 24);
+			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(REGULAR_FONT_SIZE));
+			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(BIG_FONT_SIZE));
+            fontMedium= new Font(Font.MONOSPACED, Font.PLAIN, Math.round(MEDIUM_FONT_SIZE));
 		}
 
 		// Derived outside the try so it is set on the fallback path too.
 		// While it was inside, a missing font file left it null and the game
 		// died on the first frame.
-		fontSelected = fontRegular.deriveFont(17f);
+		fontSelected = fontRegular.deriveFont(BIG_FONT_SIZE);
 	}
 
 	/**
@@ -286,11 +352,14 @@ public final class DrawManager {
 	public void initDrawing(final Screen screen) {
 
 		if (fontRegular == null) {
-			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, 14);
+			fontRegular = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(REGULAR_FONT_SIZE));
 		}
 		if (fontBig == null) {
-			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, 24);
+			fontBig = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(BIG_FONT_SIZE));
 		}
+        if (fontMedium == null) {
+            fontMedium = new Font(Font.MONOSPACED, Font.PLAIN, Math.round(MEDIUM_FONT_SIZE));
+        }
 		if (fontSelected == null) {
 			fontSelected = fontRegular;
 		}
@@ -308,6 +377,7 @@ public final class DrawManager {
 
 		fontRegularMetrics = backBufferGraphics.getFontMetrics(fontRegular);
 		fontBigMetrics = backBufferGraphics.getFontMetrics(fontBig);
+        fontMediumMetrics = backBufferGraphics.getFontMetrics(fontMedium);
 		fontSelectedMetrics = backBufferGraphics.getFontMetrics(fontSelected);
 
 		// drawBorders(screen);
@@ -324,6 +394,19 @@ public final class DrawManager {
 		setWorldOffset(0, 0);
 		graphics.drawImage(backBuffer, frame.getInsets().left,
 				frame.getInsets().top, frame);
+	}
+
+	/**
+	 * Returns the active off-screen graphics context for a custom screen renderer.
+	 * Call only after initDrawing() and before completeDrawing(). The caller must
+	 * not dispose this shared context.
+	 *
+	 * @return Current back-buffer graphics context.
+	 */
+	public Graphics2D getBackBufferGraphics2D() {
+		if (backBufferGraphics == null)
+			throw new IllegalStateException("Drawing has not been initialized");
+		return (Graphics2D) backBufferGraphics;
 	}
 
 	/**
@@ -419,6 +502,22 @@ public final class DrawManager {
 							positionY + j * 2,
 							1, 1);
 	}
+
+	/**
+	 * Draws a two-colour 10x10 gear-set clover. The resource masks remain
+	 * monochrome, matching the existing res/graphics tinting system.
+	 *
+	 * @param positionX Left edge.
+	 * @param positionY Top edge.
+	 * @param outlineColor Gold for The Honored One or red for SRD.
+	 * @param unlocked Whether to show the green clover fill.
+	 */
+	public void drawCloverSprite(final int positionX, final int positionY,
+			final Color outlineColor, final boolean unlocked) {
+		drawSprite(SpriteType.CloverOutline, positionX, positionY, outlineColor);
+		drawSprite(SpriteType.CloverFill, positionX, positionY,
+				unlocked ? new Color(38, 190, 68) : Color.DARK_GRAY);
+	}
 	/**
 	 * Draws regular text at an exact position, left aligned.
 	 *
@@ -473,6 +572,22 @@ public final class DrawManager {
 		MeteorManager.drawMeteor(backBufferGraphics, meteor);
 	}
 
+	/** Draws a Debris Field block, with cracks once a rock is hit (SCRUM-91). */
+	public void drawBlock(final entity.Block block) {
+		int x = block.getPositionX();
+		int y = block.getPositionY();
+		int size = block.getWidth();
+		backBufferGraphics.setColor(block.getColor());
+		backBufferGraphics.fillRect(x, y, size, size);
+		backBufferGraphics.setColor(Color.BLACK);
+		if (block.getHitsLeft() < entity.Block.ROCK_HITS
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + 4, y + 3, x + size - 6, y + size - 4);
+		if (block.getHitsLeft() == 1
+				&& block.getType() == entity.Block.Type.ROCK)
+			backBufferGraphics.drawLine(x + size - 5, y + 4, x + 6, y + size - 3);
+	}
+
 	/** Draws a meteor diamond. AUTHORED BY: VFX TEAM (Effection) */
 	public void drawDiamondDrop(final DiamondDrop drop) {
 		MeteorManager.drawDiamond(backBufferGraphics, drop, fontRegular);
@@ -488,7 +603,59 @@ public final class DrawManager {
 	 */
 	public void drawItemDrops(final ItemSystem items) {
 		backBufferGraphics.setFont(fontRegular);
-		items.drawDrops(backBufferGraphics);
+		for (ItemAPI.DropView drop : items.api().getView().drops) {
+			int x = (int) drop.bounds.x, y = (int) drop.bounds.y;
+			int w = (int) drop.bounds.width, h = (int) drop.bounds.height;
+			SpriteType sprite = itemSprite(drop.item.effectKind);
+			// The box is exactly the pickup area, in the item's colour.
+			backBufferGraphics.setColor(ItemSystem
+					.colorOf(drop.item.effectKind));
+			backBufferGraphics.fillRect(x, y, w, h);
+			backBufferGraphics.setColor(Color.BLACK);
+			if (sprite == null) {
+				// No icon for this item yet: keep the first letter.
+				backBufferGraphics.drawString(
+						drop.item.displayName.substring(0, 1), x + w / 4,
+						y + h - 3);
+				continue;
+			}
+			// Whole-number pixel size keeps the icon sharp: a 24x24 box
+			// gives 1, a 36x36 box (drop.width in item-balance) gives 2.
+			int pixel = Math.max(1, (Math.min(w, h) - 2 * ITEM_DROP_PADDING)
+					/ ITEM_ICON_SIZE);
+			int size = pixel * ITEM_ICON_SIZE;
+			drawSpriteScaled(sprite, x + (w - size) / 2, y + (h - size) / 2,
+					pixel, Color.BLACK);
+		}
+	}
+
+	/**
+	 * Picks the icon sprite of an item kind.
+	 *
+	 * @param kind
+	 *            Item effect kind.
+	 * @return Its 12x12 icon, or null when it has none (the caller then
+	 *         falls back to the letters).
+	 */
+	private static SpriteType itemSprite(final ItemAPI.EffectKind kind) {
+		switch (kind) {
+			case LIFE:
+				return SpriteType.ItemLife;
+			case SHIELD:
+				return SpriteType.ItemShield;
+			case RAPID_FIRE:
+				return SpriteType.ItemRapidFire;
+			case BULLET_SPEED:
+				return SpriteType.ItemBulletSpeed;
+			case FREEZE:
+				return SpriteType.ItemFreeze;
+			case BOOST:
+				return SpriteType.ItemBoost;
+			case SCORE_BOOST:
+				return SpriteType.ItemScoreBoost;
+			default:
+				return null;
+		}
 	}
 
 	/**
@@ -541,8 +708,9 @@ public final class DrawManager {
 		Font font = fontRegular.deriveFont(ITEM_FONT_SIZE);
 		FontMetrics metrics = backBufferGraphics.getFontMetrics(font);
 		backBufferGraphics.setFont(font);
-		int baseline = ITEM_PANEL_TOP + ITEM_SLOT_HEIGHT - 4;
-		int boxWidth = metrics.stringWidth("WW") + 8;
+		int baseline = ITEM_PANEL_TOP + ITEM_SLOT_HEIGHT - 7;
+		// Double the slot width as well as its height for the larger HUD.
+		int boxWidth = (metrics.stringWidth("WW") + 8) * 2;
 
 		// Slots: "1 [SH]" ... an empty slot is a dark box.
 		int x = 6;
@@ -556,9 +724,20 @@ public final class DrawManager {
 			backBufferGraphics.drawRect(x, ITEM_PANEL_TOP, boxWidth,
 					ITEM_SLOT_HEIGHT);
 			if (item != null) {
-				String label = shortItemName(item.effectKind);
-				backBufferGraphics.drawString(label, x + (boxWidth
-						- metrics.stringWidth(label)) / 2, baseline);
+				SpriteType sprite = itemSprite(item.effectKind);
+				if (sprite != null) {
+					// 12x12 source icon, rendered at 2x in the enlarged slot.
+					drawSpriteScaled(sprite,
+							x + (boxWidth - ITEM_SLOT_ICON_SIZE) / 2,
+							ITEM_PANEL_TOP
+								+ (ITEM_SLOT_HEIGHT - ITEM_SLOT_ICON_SIZE) / 2,
+							ITEM_SLOT_ICON_SCALE,
+							ItemSystem.colorOf(item.effectKind));
+				} else {
+					String label = shortItemName(item.effectKind);
+					backBufferGraphics.drawString(label, x + (boxWidth
+							- metrics.stringWidth(label)) / 2, baseline);
+				}
 			}
 			x += boxWidth + 6;
 		}
@@ -566,19 +745,31 @@ public final class DrawManager {
 		// Effects, right-aligned and compact: "RFx2 SH8s". The equipped item is
 		// not listed here; the countdown hint names it.
 		int right = screen.getWidth() - 6;
+		Font effectFont = fontRegular.deriveFont(9f);
+		FontMetrics effectMetrics = backBufferGraphics.getFontMetrics(effectFont);
 		for (int i = view.effects.size() - 1; i >= 0; i--) {
 			ItemAPI.EffectView effect = view.effects.get(i);
 			if (effect.item.activationMode == ItemAPI.ActivationMode.EQUIPPED)
 				continue;
-			String label = shortItemName(effect.item.effectKind);
+			SpriteType sprite = itemSprite(effect.item.effectKind);
+			// With an icon the label is only the "x2" / "8s" part.
+			String label = sprite == null
+					? shortItemName(effect.item.effectKind) : "";
 			if (effect.stacks != null)
 				label += "x" + effect.stacks;
 			else if (effect.remainingMillis != null)
 				label += (effect.remainingMillis + 999) / 1000 + "s";
-			right -= metrics.stringWidth(label);
-			backBufferGraphics.setColor(ItemSystem
-					.colorOf(effect.item.effectKind));
-			backBufferGraphics.drawString(label, right, baseline);
+			Color color = ItemSystem.colorOf(effect.item.effectKind);
+			int iconSpace = sprite == null ? 0
+					: ITEM_ICON_SIZE + ITEM_ICON_GAP;
+			right -= effectMetrics.stringWidth(label) + iconSpace;
+			if (sprite != null)
+				drawSpriteScaled(sprite, right, ITEM_PANEL_TOP
+						+ (ITEM_SLOT_HEIGHT - ITEM_ICON_SIZE) / 2, 1, color);
+			backBufferGraphics.setFont(effectFont);
+			backBufferGraphics.setColor(color);
+			backBufferGraphics.drawString(label, right + iconSpace,
+					ITEM_PANEL_TOP + ITEM_SLOT_HEIGHT - 7);
 			right -= 8;
 		}
 
@@ -602,15 +793,36 @@ public final class DrawManager {
 	public void drawItemHint(final Screen screen, final ItemSystem items) {
 		int slots = items.api().getView().slots.size();
 		backBufferGraphics.setColor(Color.GRAY);
-		drawCenteredRegularString(screen, "Catch item drops with your ship",
+		drawCenteredMediumString(screen, "Catch item drops with your ship",
 				screen.getHeight() * 2 / 3);
-		drawCenteredRegularString(screen, "Keys 1-" + slots
+		drawCenteredMediumString(screen, "Keys " + itemKeyNames(slots)
 				+ " use stored items", screen.getHeight() * 2 / 3
-				+ fontRegularMetrics.getHeight());
+				+ fontMediumMetrics.getHeight());
 		ItemAPI.ItemInfo equipped = items.equippedThisRun();
 		if (equipped != null)
-			drawCenteredRegularString(screen, "Equipped: " + equipped.displayName,
-					screen.getHeight() * 2 / 3 + fontRegularMetrics.getHeight() * 2);
+			drawCenteredMediumString(screen, "Equipped: " + equipped.displayName,
+					screen.getHeight() * 2 / 3 + fontMediumMetrics.getHeight() * 2);
+	}
+
+	/**
+	 * Lists the keys bound to the first item slots, e.g. "1/2/3".
+	 *
+	 * @param slots
+	 *            Number of item slots in this run.
+	 * @return Key names separated by slashes.
+	 */
+	private static String itemKeyNames(final int slots) {
+		KeyBindings keys = KeyBindings.getInstance();
+		StringBuilder names = new StringBuilder();
+		for (int slot = 0; slot < slots; slot++) {
+			int key = keys.getItemKey(slot);
+			if (key < 0)
+				break;
+			if (names.length() > 0)
+				names.append('/');
+			names.append(KeyBindings.nameOf(key));
+		}
+		return names.toString();
 	}
 
 	/**
@@ -725,30 +937,30 @@ public final class DrawManager {
 	private static final int BOSS_BAR_HEIGHT = 8;
 	/** Gap between the "BOSS" label baseline and the top of the bar. */
 	private static final int BOSS_BAR_GAP = 4;
-	
+
 	/** Draws the current boss's remaining health as a labelled bar below the item HUD, so the player can track a Stage 5 (MidBoss) or Stage 10 (FinalBoss) encounter at a glance (Requirement 8 - Gameplay HUD). Boss may be null when the stage has no boss or it has already been defeated. */
 	public void drawBossHealthBar(final Screen screen, final Boss boss, final int positionY) {
 		if (boss == null || boss.isDestroyed())
 			return;
-		
+
 		int maxHp = Math.max(1, boss.getMaxHp());
 		int hp = Math.max(0, Math.min(boss.getHp(), maxHp));
-		
+
 		int barWidth = (int) (screen.getWidth() * BOSS_BAR_WIDTH_RATIO);
 		int barX = (screen.getWidth() - barWidth) / 2;
 		int barY = positionY + BOSS_BAR_GAP;
 		int filledWidth = barWidth * hp / maxHp;
-		
+
 		backBufferGraphics.setFont(fontRegular);
 		backBufferGraphics.setColor(Color.WHITE);
 		drawCenteredRegularString(screen, "BOSS", positionY);
-		
+
 		backBufferGraphics.setColor(Color.RED);
 		backBufferGraphics.drawRect(barX, barY, barWidth, BOSS_BAR_HEIGHT);
 		if (filledWidth > 0)
 			backBufferGraphics.fillRect(barX, barY, filledWidth, BOSS_BAR_HEIGHT);
 	}
-	
+
 	/**
 	 * Draws a sparkle, see-through according to its age.
 	 * AUTHORED BY: VFX TEAM (Effection)
@@ -839,12 +1051,12 @@ public final class DrawManager {
 	public void drawScore(final Screen screen, final int score) {
 		int textY = 25;
 
-		backBufferGraphics.setFont(fontRegular);
+		backBufferGraphics.setFont(fontMedium);
 		String label = "SCORE";
 		String scoreString = Integer.toString(score);
 
-		int scoreWidth = fontRegularMetrics.stringWidth(scoreString);
-		int labelWidth = fontRegularMetrics.stringWidth(label);
+		int scoreWidth = fontMediumMetrics.stringWidth(scoreString);
+		int labelWidth = fontMediumMetrics.stringWidth(label);
 		int scoreX = screen.getWidth() - SCORE_ZONE_MARGIN - scoreWidth;
 		int labelX = scoreX - SCORE_LABEL_GAP - labelWidth;
 
@@ -864,12 +1076,12 @@ public final class DrawManager {
 	 *            Current lives.
 	 */
 	/** Horizontal space reserved for the "LIVES" label. */
-	private static final int LIVES_LABEL_WIDTH = 46;
+	private static final int LIVES_LABEL_WIDTH = 80;
 	/** Horizontal space reserved per life icon. */
 	private static final int LIVES_ICON_SPACING = 35;
 
 	public void drawLives(final Screen screen, final int lives) {
-		backBufferGraphics.setFont(fontRegular);
+		backBufferGraphics.setFont(fontMedium);
 		backBufferGraphics.setColor(Color.WHITE);
 		backBufferGraphics.drawString("LIVES", 20, 25);
 
@@ -901,9 +1113,9 @@ public final class DrawManager {
 		String label = "LEVEL";
 		String valueString = Integer.toString(level);
 
-		backBufferGraphics.setFont(fontRegular);
-		int labelWidth = fontRegularMetrics.stringWidth(label);
-		int valueWidth = fontRegularMetrics.stringWidth(valueString);
+		backBufferGraphics.setFont(fontMedium);
+		int labelWidth = fontMediumMetrics.stringWidth(label);
+		int valueWidth = fontMediumMetrics.stringWidth(valueString);
 		int gap = 6;
 		int totalWidth = labelWidth + gap + valueWidth;
 		int labelX = (screen.getWidth() - totalWidth) / 2;
@@ -914,42 +1126,61 @@ public final class DrawManager {
 		backBufferGraphics.setColor(Color.GREEN);
 		backBufferGraphics.drawString(valueString, valueX, LEVEL_INDICATOR_Y);
 	}
-	/** Y offset of the diamond counter below the score line. */
-	private static final int DIAMONDS_Y_OFFSET = 11;
 	/** Size, in pixels, of the diamond icon drawn next to the count. */
 	private static final int DIAMOND_ICON_SIZE = 10;
 	/** Gap between the diamond icon and its number. */
 	private static final int DIAMOND_ICON_GAP = 4;
+	/** Gap between the diamond balance and the SCORE label. */
+	private static final int DIAMONDS_SCORE_GAP = 14;
 
 	/**
-	 * Draws the player's current diamond balance, left-aligned under the
-	 * score (same start X), as a small diamond icon followed by the amount
-	 * - pure display, no game logic (the Currency team's DiamondManager /
-	 * CashOutScreen own the actual Cash Out / Continue choice and the
-	 * persisted balance).
+	 * Draws the diamond balance on the score row. This overload is retained
+	 * for callers that do not have the score value available.
 	 *
-	 * @param screen
-	 *            Screen to draw on.
-	 * @param diamonds
-	 *            Current diamond balance to display.
+	 * @param screen Screen to draw on.
+	 * @param diamonds Current diamond balance.
 	 */
 	public void drawDiamonds(final Screen screen, final int diamonds) {
+		drawDiamonds(screen, diamonds, 0);
+	}
+
+	/**
+	 * Draws the diamond balance immediately to the left of the score group.
+	 * Its X position is based on the actual score width so both counters
+	 * remain separate as the score gains digits.
+	 *
+	 * @param screen Screen to draw on.
+	 * @param diamonds Current diamond balance.
+	 * @param score Current score, used to calculate the available space.
+	 */
+	public void drawDiamonds(final Screen screen, final int diamonds,
+			final int score) {
 		String valueString = Integer.toString(diamonds);
-		int textY = 25 + DIAMONDS_Y_OFFSET;
-		int startX = screen.getWidth() - 60;
+		String scoreString = Integer.toString(score);
+		int scoreWidth = fontMediumMetrics.stringWidth(scoreString);
+		int scoreLabelWidth = fontMediumMetrics.stringWidth("SCORE");
+		int scoreX = screen.getWidth() - SCORE_ZONE_MARGIN - scoreWidth;
+		int scoreLabelX = scoreX - SCORE_LABEL_GAP - scoreLabelWidth;
+
+		int diamondsWidth = DIAMOND_ICON_SIZE + DIAMOND_ICON_GAP
+				+ fontMediumMetrics.stringWidth(valueString);
+		int startX = Math.max(4,
+				scoreLabelX - DIAMONDS_SCORE_GAP - diamondsWidth);
+		int textY = 25;
 		int iconTop = textY - DIAMOND_ICON_SIZE + 1;
 
-		int[] xPoints = { startX + DIAMOND_ICON_SIZE / 2, startX + DIAMOND_ICON_SIZE,
+		int[] xPoints = { startX + DIAMOND_ICON_SIZE / 2,
+				startX + DIAMOND_ICON_SIZE,
 				startX + DIAMOND_ICON_SIZE / 2, startX };
 		int[] yPoints = { iconTop, iconTop + DIAMOND_ICON_SIZE / 2,
 				iconTop + DIAMOND_ICON_SIZE, iconTop + DIAMOND_ICON_SIZE / 2 };
 
 		backBufferGraphics.setColor(Color.CYAN);
 		backBufferGraphics.fillPolygon(xPoints, yPoints, 4);
-		backBufferGraphics.setFont(fontRegular);
+		backBufferGraphics.setFont(fontMedium);
 		backBufferGraphics.setColor(Color.WHITE);
-		backBufferGraphics.drawString(valueString, startX + DIAMOND_ICON_SIZE
-				+ DIAMOND_ICON_GAP, textY);
+		backBufferGraphics.drawString(valueString,
+				startX + DIAMOND_ICON_SIZE + DIAMOND_ICON_GAP, textY);
 	}
 
 	/**
@@ -993,6 +1224,66 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Draws the "Quit to menu?" confirmation over the frozen game (SCRUM-9).
+	 * It uses the same box and colours as the pause menu, with Yes and No
+	 * listed vertically so the pause-menu keys (W/S or arrows) work here too.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param yesSelected
+	 *            Whether the cursor is on Yes (otherwise it is on No).
+	 */
+	public void drawQuitConfirm(final Screen screen,
+								final boolean yesSelected) {
+		String question = "Quit to menu?";
+		// Continue (SCRUM-18) restarts the quit level, so only this level's
+		// progress is lost, not the run.
+		String warning = "Level progress will be lost";
+		String[] options = { "Yes", "No" };
+		int selectedIndex = yesSelected ? 0 : 1;
+
+		int spacing = menuItemSpacing();
+		int boxWidth = screen.getWidth() * 3 / 4;
+		int boxHeight = spacing * (options.length + 4);
+		int boxX = (screen.getWidth() - boxWidth) / 2;
+		int boxY = (screen.getHeight() - boxHeight) / 2;
+
+		backBufferGraphics.setColor(Color.BLACK);
+		backBufferGraphics.fillRect(boxX, boxY, boxWidth, boxHeight);
+		backBufferGraphics.setColor(Color.GREEN);
+		backBufferGraphics.drawRect(boxX, boxY, boxWidth, boxHeight);
+
+		Font questionFont = fontRegular.deriveFont(16f);
+		backBufferGraphics.setFont(questionFont);
+		backBufferGraphics.setColor(Color.GREEN);
+		FontMetrics questionMetrics = backBufferGraphics.getFontMetrics();
+		backBufferGraphics.drawString(question,
+				(screen.getWidth() - questionMetrics.stringWidth(question)) / 2,
+				boxY + spacing * 3 / 2);
+
+		// Keep the warning comfortably inside the dialog border.
+		Font warningFont = fontRegular.deriveFont(10f);
+		backBufferGraphics.setFont(warningFont);
+		backBufferGraphics.setColor(Color.WHITE);
+		FontMetrics warningMetrics = backBufferGraphics.getFontMetrics();
+		backBufferGraphics.drawString(warning,
+				(screen.getWidth() - warningMetrics.stringWidth(warning)) / 2,
+				boxY + spacing * 5 / 2);
+
+		Font optionFont = fontRegular.deriveFont(13f);
+		FontMetrics optionMetrics = backBufferGraphics.getFontMetrics(optionFont);
+		for (int i = 0; i < options.length; i++) {
+			boolean selected = i == selectedIndex;
+			String line = (selected ? "> " : " ") + options[i];
+			backBufferGraphics.setFont(optionFont);
+			backBufferGraphics.setColor(selected ? Color.GREEN : Color.WHITE);
+			backBufferGraphics.drawString(line,
+					(screen.getWidth() - optionMetrics.stringWidth(line)) / 2,
+					boxY + spacing * (i + 4));
+		}
+	}
+
+	/**
 	 * Draws a thick line from side to side of the screen.
 	 *
 	 * @param screen
@@ -1014,10 +1305,12 @@ public final class DrawManager {
 	 *            Screen to draw on.
 	 */
 	public void drawTitle(final Screen screen) {
-		String titleString = "Invaders";
-
-		backBufferGraphics.setColor(Color.GREEN);
-		drawCenteredBigString(screen, titleString, screen.getHeight() / 3);
+        int[] size = getSpriteSize(SpriteType.Title);
+        int scale = 4;
+        int left = (screen.getWidth() - size[0] * scale) / 2;
+        int top = screen.getHeight() / 3 - size[1] * scale;
+        drawSpriteScaled(SpriteType.Title, left, top, scale, Color.GREEN);
+        drawSpriteScaled(SpriteType.TAlien, left, top, scale, Color.WHITE);
 	}
 
 	/**
@@ -1030,10 +1323,11 @@ public final class DrawManager {
 	 *            Item the cursor is on.
 	 */
 	public void drawMenu(final Screen screen, final MenuItem selected) {
-		for (MenuItem item : MenuItem.values())
-			drawMenuRow(screen, item.getTitle(),
-					menuItemBaseline(screen, item.ordinal()),
-					item == selected, item.isEnabled());
+		MenuItem[] items = MenuItem.visibleValues();
+		for (int i = 0; i < items.length; i++)
+			drawMenuRow(screen, items[i].getTitle(),
+					menuItemBaseline(screen, i, items.length),
+					items[i] == selected, items[i].isEnabled());
 	}
 
 	/**
@@ -1052,10 +1346,11 @@ public final class DrawManager {
 		if (fontRegularMetrics == null)
 			return null;
 		int spacing = menuItemSpacing();
-		for (MenuItem item : MenuItem.values()) {
-			if (isOnMenuRow(menuItemBaseline(screen, item.ordinal()),
+		MenuItem[] items = MenuItem.visibleValues();
+		for (int i = 0; i < items.length; i++) {
+			if (isOnMenuRow(menuItemBaseline(screen, i, items.length),
 					spacing, positionY))
-				return item;
+				return items[i];
 		}
 		return null;
 	}
@@ -1085,6 +1380,9 @@ public final class DrawManager {
 		return positionY >= top && positionY < top + rowHeight;
 	}
 
+	/** Row of the last menu item, in item spacings below the middle. */
+	private static final int LAST_MENU_ROW = 8;
+
 	/**
 	 * Height of the baseline of a menu item. Drawing and hit-testing both use
 	 * this, so they cannot drift apart.
@@ -1093,10 +1391,20 @@ public final class DrawManager {
 	 *            Screen the menu is drawn on.
 	 * @param index
 	 *            Position of the item in the menu, from the top.
+	 * @param count
+	 *            Number of items on the menu right now.
 	 * @return Baseline of the item's text.
 	 */
-	private int menuItemBaseline(final Screen screen, final int index) {
-		return screen.getHeight() / 2 + menuItemSpacing() * (index + 2);
+	private int menuItemBaseline(final Screen screen, final int index,
+			final int count) {
+		// The last row stays put, so an extra row (Continue, SCRUM-18)
+		// grows the menu upwards instead of into the key hints.
+		int rowsBelow = count - 1 - index;
+		// Place the menu group lower to match the intended title-screen
+		// composition while keeping it clear of the bottom keyboard hint.
+		// Hit-testing shares this baseline, so the visible rows remain clickable.
+		return screen.getHeight() / 2 + 20
+				+ menuItemSpacing() * (LAST_MENU_ROW - rowsBelow);
 	}
 
 	/**
@@ -1105,8 +1413,11 @@ public final class DrawManager {
 	 * @return Spacing, in pixels.
 	 */
 	private int menuItemSpacing() {
-		return fontRegularMetrics.getHeight() * 5 / 4;
+		return fontRegularMetrics.getHeight() * 9 / 5;
 	}
+
+    /** Distance from the bottom edge to the last line of hint text. */
+    private static final int HINT_BOTTOM_MARGIN = 36;
 
 	/**
 	 * Draws the keys available on the current screen, one line along the
@@ -1118,21 +1429,27 @@ public final class DrawManager {
 	 *            Keys to show, already worded for the current state.
 	 */
 	public void drawKeyHints(final Screen screen, final String hints) {
-		Font hintFont = fontRegular;
-		FontMetrics metrics = fontRegularMetrics;
-		int maxWidth = screen.getWidth() - 20;
-		int textWidth = metrics.stringWidth(hints);
-		if (textWidth > maxWidth) {
-			hintFont = fontRegular.deriveFont(
-					fontRegular.getSize2D() * maxWidth / textWidth);
-			metrics = backBufferGraphics.getFontMetrics(hintFont);
-		}
-		backBufferGraphics.setFont(hintFont);
-		backBufferGraphics.setColor(Color.GRAY);
-		backBufferGraphics.drawString(hints,
-				(screen.getWidth() - metrics.stringWidth(hints)) / 2,
-				screen.getHeight() - fontRegularMetrics.getHeight() * 2);
-	}
+        String[] lines = hints.split("\n");
+        int maxWidth = screen.getWidth() - 20;
+        int lineHeight = fontMediumMetrics.getHeight();
+        int y = screen.getHeight() - HINT_BOTTOM_MARGIN - lineHeight * (lines.length - 1);
+
+        backBufferGraphics.setColor(Color.GRAY);
+        for (String line : lines) {
+            Font hintFont = fontMedium;
+            FontMetrics metrics = fontMediumMetrics;
+            int textWidth = metrics.stringWidth(line);
+            if (textWidth > maxWidth) {   // too wide: shrink to fit
+                hintFont = fontMedium.deriveFont(
+                        fontMedium.getSize2D() * maxWidth / textWidth);
+                metrics = backBufferGraphics.getFontMetrics(hintFont);
+            }
+            backBufferGraphics.setFont(hintFont);
+            backBufferGraphics.drawString(line,
+                    (screen.getWidth() - metrics.stringWidth(line)) / 2, y);
+            y += lineHeight;
+        }
+    }
 
 	/**
 	 * Draws the exit confirmation over the menu. Filled first so the menu
@@ -1145,7 +1462,22 @@ public final class DrawManager {
 	 */
 	public void drawExitConfirm(final Screen screen,
 								final boolean yesSelected) {
-		String question = "Really quit?";
+		drawExitConfirm(screen, "Really quit?", yesSelected);
+	}
+
+	/**
+	 * Draws a Yes / No confirmation over the menu, in the same box as the
+	 * exit confirmation, with a different question.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param question
+	 *            Question shown above Yes and No.
+	 * @param yesSelected
+	 *            Whether the cursor is on Yes.
+	 */
+	public void drawExitConfirm(final Screen screen, final String question,
+								final boolean yesSelected) {
 		String yesString = "Yes";
 		String noString = "No";
 
@@ -1296,6 +1628,9 @@ public final class DrawManager {
 					boxX + 8,
 					boxY + (boxHeight - 23) / 2,
 					Color.WHITE);
+		} else if (achievement.getSpriteType() == SpriteType.CloverOutline) {
+			drawCloverSprite(boxX + 8, boxY + 20,
+					achievement.getIconColor(), true);
 		} else {
 			drawSprite(
 					achievement.getSpriteType(),
@@ -1320,9 +1655,13 @@ public final class DrawManager {
 		int contentX = iconX + 40;
 		int nameY = screen.getHeight() / 2;
 		String status = achievement.isUnlocked() ? "UNLOCKED" : "LOCKED";
-		drawSprite(achievement.getSpriteType(),
-				iconX, nameY - 20,
-				achievement.isUnlocked() ? achievement.getIconColor() : Color.DARK_GRAY);
+		Color iconColor = achievement.isUnlocked()
+				? achievement.getIconColor() : Color.DARK_GRAY;
+		if (achievement.getSpriteType() == SpriteType.CloverOutline) {
+			drawCloverSprite(iconX, nameY - 20, iconColor, achievement.isUnlocked());
+		} else {
+			drawSprite(achievement.getSpriteType(), iconX, nameY - 20, iconColor);
+		}
 		backBufferGraphics.setFont(fontRegular);
 		backBufferGraphics.setColor(achievement.isUnlocked() ? Color.WHITE
 				: Color.GRAY);
@@ -1359,6 +1698,7 @@ public final class DrawManager {
 	 * Draws the scrolling stars behind the main menu. Call it right after
 	 * initDrawing so everything else is drawn on top.
 	 *
+     *
 	 * @param screen
 	 *            Screen to draw on.
 	 * @param starfield
@@ -1413,7 +1753,7 @@ public final class DrawManager {
 		String accuracyString = String
 				.format("accuracy %.2f%%", accuracy * 100);
 
-		int height = isNewRecord ? 4 : 2;
+		int height = isNewRecord ? 3 : 2;
 
 		backBufferGraphics.setColor(Color.WHITE);
 		drawCenteredRegularString(screen, scoreString, screen.getHeight()
@@ -1445,10 +1785,10 @@ public final class DrawManager {
 
 		backBufferGraphics.setColor(Color.GREEN);
 		drawCenteredRegularString(screen, newRecordString, screen.getHeight()
-				/ 4 + fontRegularMetrics.getHeight() * 10);
+				/ 3 + fontRegularMetrics.getHeight() * 9);
 		backBufferGraphics.setColor(Color.WHITE);
 		drawCenteredRegularString(screen, introduceNameString,
-				screen.getHeight() / 4 + fontRegularMetrics.getHeight() * 12);
+				screen.getHeight() / 3 + fontRegularMetrics.getHeight() * 11);
 
 		// 3 letters name.
 		int positionX = screen.getWidth()
@@ -1472,8 +1812,8 @@ public final class DrawManager {
 
 			backBufferGraphics.drawString(Character.toString(name[i]),
 					positionX,
-					screen.getHeight() / 4 + fontRegularMetrics.getHeight()
-							* 14);
+					screen.getHeight() / 3 + fontRegularMetrics.getHeight()
+							* 13);
 		}
 	}
 
@@ -1493,7 +1833,7 @@ public final class DrawManager {
 		String continueOrExitString =
 				"Press Space to play again, Escape to exit";
 
-		int height = isNewRecord ? 4 : 2;
+		int height = isNewRecord ? 3 : 2;
 
 		backBufferGraphics.setColor(Color.GREEN);
 		drawCenteredBigString(screen, gameOverString, screen.getHeight()
@@ -1502,9 +1842,9 @@ public final class DrawManager {
 		if (acceptsInput)
 			backBufferGraphics.setColor(Color.GREEN);
 		else
-			backBufferGraphics.setColor(Color.GRAY);
-		drawCenteredRegularString(screen, continueOrExitString,
-				screen.getHeight() / 2 + fontRegularMetrics.getHeight() * 10);
+			backBufferGraphics.setColor(acceptsInput ? Color.GREEN : Color.GRAY);
+		drawCenteredMediumString(screen, continueOrExitString,
+				screen.getHeight()-HINT_BOTTOM_MARGIN);
 	}
 
 	/**
@@ -1547,6 +1887,14 @@ public final class DrawManager {
 			i++;
 		}
 	}
+    /** Draws small text centred horizontally. */
+    public void drawCenteredSmallString(final Screen screen, final String string,
+                                        final int height, final Color color) {
+        backBufferGraphics.setFont(smallFont());
+        backBufferGraphics.setColor(color);
+        int width = backBufferGraphics.getFontMetrics(smallFont()).stringWidth(string);
+        backBufferGraphics.drawString(string, (screen.getWidth() - width) / 2, height);
+    }
 
 	/**
 	 * Draws a centered string on regular font.
@@ -1564,6 +1912,22 @@ public final class DrawManager {
 		backBufferGraphics.drawString(string, screen.getWidth() / 2
 				- fontRegularMetrics.stringWidth(string) / 2, height);
 	}
+    /**
+     * Draws a centered string on big font.
+     *
+     * @param screen
+     *            Screen to draw on.
+     * @param string
+     *            String to draw.
+     * @param height
+     *            Height of the drawing.
+     */
+    public void drawCenteredMediumString(final Screen screen, final String string,
+                                         final int height) {
+        backBufferGraphics.setFont(fontMedium);
+        backBufferGraphics.drawString(string, screen.getWidth() /2
+                        - fontMediumMetrics.stringWidth(string) / 2, height);
+    }
 
 	/**
 	 * Draws a centered string on big font.
@@ -1699,6 +2063,43 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Draws the boss intro card in the countdown band (SCRUM-94): a warning,
+	 * the boss's name and title, a full health bar, and its HP and phases.
+	 *
+	 * @param screen
+	 *            Screen to draw on.
+	 * @param intro
+	 *            Card of the level's boss.
+	 * @param maxHp
+	 *            Health the boss starts the fight with.
+	 */
+	public void drawBossIntro(final Screen screen, final BossIntro intro,
+			final int maxHp) {
+		int centerY = screen.getHeight() / 2;
+		int bandHeight = screen.getHeight() / 6;
+		backBufferGraphics.setColor(Color.BLACK);
+		backBufferGraphics.fillRect(0, centerY - bandHeight / 2,
+				screen.getWidth(), bandHeight);
+
+		drawCenteredSmallString(screen, "! WARNING: BOSS APPROACHING !",
+				centerY - 38, Color.RED);
+		backBufferGraphics.setColor(Color.RED);
+		drawCenteredBigString(screen, intro.getName(), centerY - 10);
+		backBufferGraphics.setColor(Color.WHITE);
+		drawCenteredRegularString(screen, intro.getTitle(), centerY + 12);
+
+		int barWidth = screen.getWidth() / 2;
+		int barX = (screen.getWidth() - barWidth) / 2;
+		int barY = centerY + 22;
+		backBufferGraphics.setColor(Color.RED);
+		backBufferGraphics.fillRect(barX, barY, barWidth, 8);
+		backBufferGraphics.setColor(Color.WHITE);
+		backBufferGraphics.drawRect(barX, barY, barWidth, 8);
+		drawCenteredSmallString(screen, "HP " + maxHp + "   PHASES "
+				+ intro.getPhases(), centerY + 48, Color.LIGHT_GRAY);
+	}
+
+	/**
 	 * Draws a centered row of text in the menu style, as enabled. See the
 	 * five-argument version.
 	 *
@@ -1750,6 +2151,28 @@ public final class DrawManager {
 			drawCenteredRegularString(screen, string, height);
 		}
 	}
+	/**
+	 * Draws a compact menu row for dense settings pages such as key bindings.
+	 * Selected rows use a slightly larger compact font rather than the full
+	 * highlighted-menu size used by the main menu.
+	 *
+	 * @param screen Screen the row belongs to.
+	 * @param string Text to draw.
+	 * @param height Baseline of the row.
+	 * @param selected Whether the row is selected.
+	 */
+	public void drawCompactMenuRow(final Screen screen, final String string,
+			final int height, final boolean selected) {
+		Font compactFont = fontRegular.deriveFont(selected ? 14f : 12f);
+		FontMetrics metrics = backBufferGraphics.getFontMetrics(compactFont);
+		String text = selected ? "> " + string + " <" : string;
+		backBufferGraphics.setFont(compactFont);
+		backBufferGraphics.setColor(selected ? Color.GREEN : Color.WHITE);
+		backBufferGraphics.drawString(text,
+				(screen.getWidth() - metrics.stringWidth(text)) / 2,
+				height);
+	}
+
 	/**
 	 * Draws the damage dim overlay when the player is hit.
 	 *AUTHORED BY: VFX TEAM (Effection)
@@ -1852,7 +2275,7 @@ public final class DrawManager {
 	}
 
 	/** Point size of the small text used in the shop and Customize panels. */
-	private static final float SMALL_FONT_SIZE = 8f;
+	private static final float SMALL_FONT_SIZE = 10f;
 	/** Small version of the regular game font, made on first use. */
 	private static Font fontSmall;
 
@@ -1879,6 +2302,43 @@ public final class DrawManager {
 						final int width, final int height, final Color color) {
 		backBufferGraphics.setColor(color);
 		backBufferGraphics.fillRect(positionX, positionY, width, height);
+	}
+
+	/**
+	 * Draws a colour image scaled to the given size. Scaling is
+	 * nearest-neighbour, so pixel art stays crisp (level 25 boss).
+	 *
+	 * @param image     Image to draw.
+	 * @param positionX Horizontal position of the left edge.
+	 * @param positionY Vertical position of the top edge.
+	 * @param width     Drawn width.
+	 * @param height    Drawn height.
+	 */
+	public void drawImage(final BufferedImage image, final int positionX,
+						  final int positionY, final int width, final int height) {
+		backBufferGraphics.drawImage(image, positionX, positionY, width,
+				height, null);
+	}
+
+	/**
+	 * Draws a thick straight beam with flat ends, e.g. a boss laser.
+	 *
+	 * @param x0        Start x.
+	 * @param y0        Start y.
+	 * @param x1        End x.
+	 * @param y1        End y.
+	 * @param thickness Beam width in pixels.
+	 * @param color     Beam colour; may be see-through.
+	 */
+	public void drawBeam(final int x0, final int y0, final int x1,
+						 final int y1, final float thickness, final Color color) {
+		Graphics2D g2d = (Graphics2D) backBufferGraphics;
+		java.awt.Stroke previous = g2d.getStroke();
+		g2d.setColor(color);
+		g2d.setStroke(new java.awt.BasicStroke(thickness,
+				java.awt.BasicStroke.CAP_BUTT, java.awt.BasicStroke.JOIN_MITER));
+		g2d.drawLine(x0, y0, x1, y1);
+		g2d.setStroke(previous);
 	}
 
 	/**
@@ -1922,6 +2382,36 @@ public final class DrawManager {
 	}
 
 	/**
+	 * Draws text in the game font at a custom size, without changing the
+	 * shared small/regular fonts used by other screens.
+	 *
+	 * @param string    Text to draw.
+	 * @param positionX Left edge.
+	 * @param positionY Baseline.
+	 * @param color     Text colour.
+	 * @param size      Font size in points.
+	 */
+	public void drawSizedString(final String string, final int positionX,
+								final int positionY, final Color color,
+								final float size) {
+		backBufferGraphics.setFont(fontRegular.deriveFont(size));
+		backBufferGraphics.setColor(color);
+		backBufferGraphics.drawString(string, positionX, positionY);
+	}
+
+	/**
+	 * @param string Text to measure.
+	 * @param size   Font size in points.
+	 * @return Width in pixels of the text at that size.
+	 */
+	public int getSizedStringWidth(final String string, final float size) {
+		if (backBufferGraphics == null)
+			return (int) (string.length() * size);
+		return backBufferGraphics.getFontMetrics(fontRegular.deriveFont(size))
+				.stringWidth(string);
+	}
+
+	/**
 	 * @return Distance between two lines of small text, in pixels.
 	 */
 	public int getSmallLineHeight() {
@@ -1930,6 +2420,18 @@ public final class DrawManager {
 		return backBufferGraphics.getFontMetrics(smallFont()).getHeight()
 				+ 2;
 	}
+    public void drawMediumString(final String string, final int positionX,
+                                 final int positionY, final Color color) {
+        backBufferGraphics.setFont(fontMedium);
+        backBufferGraphics.setColor(color);
+        backBufferGraphics.drawString(string, positionX, positionY);
+    }
+
+    public int getMediumStringWidth(final String string) {
+        if (fontMediumMetrics == null)
+            return string.length() * 14;
+        return fontMediumMetrics.stringWidth(string);
+    }
 
 	/**
 	 * Draws a coin or diamond icon in the same colours as the balance HUD.

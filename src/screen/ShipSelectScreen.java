@@ -44,7 +44,9 @@ public class ShipSelectScreen extends Screen {
 		 * Shop effects, browsed and switched on/off one by one; any number
 		 * can be on. AUTHORED BY: VFX TEAM (Effection)
 		 */
-		EFFECT("Effect");
+		EFFECT("Effect"),
+		/** Opens the Gear page for the ship's attachments (SCRUM-83). */
+		GEAR("Gear");
 
 		/** Label on the left of the row. */
 		private final String label;
@@ -95,6 +97,8 @@ public class ShipSelectScreen extends Screen {
 
 	/** Row the cursor is on. */
 	private Row row = Row.SHIP;
+	/** Set by the Gear page so Customize reopens on the Gear row. */
+	private static boolean openOnGear;
 	/** Choice shown in each row, which may be locked. */
 	private int shipIndex;
 	/** 0 is the ship's original look, 1 and up its shape skins. */
@@ -120,6 +124,10 @@ public class ShipSelectScreen extends Screen {
 	public ShipSelectScreen(final int width, final int height, final int fps) {
 		super(width, height, fps);
 		this.returnCode = 1; // Default return to main menu
+		if (openOnGear) {
+			this.row = Row.GEAR;
+			openOnGear = false;
+		}
 
 		PurchaseManager loadout = PurchaseManager.getInstance();
 		// Open on the ship chosen last time instead of always the first one.
@@ -144,6 +152,17 @@ public class ShipSelectScreen extends Screen {
 	public final int run() {
 		super.run();
 		return this.returnCode;
+	}
+
+	/** Makes the next Customize screen start on the Gear row, for coming back from the Gear page. */
+	public static void openAtGearNextTime() {
+		openOnGear = true;
+	}
+
+	/** Leaves for the Gear page (SCRUM-83). */
+	private void openGear() {
+		this.returnCode = 10;
+		this.isRunning = false;
 	}
 
 	/**
@@ -180,7 +199,9 @@ public class ShipSelectScreen extends Screen {
 	private void handleKeys() {
 		boolean confirm = pressed(KeyEvent.VK_SPACE)
 				|| pressed(KeyEvent.VK_ENTER);
-		if (confirm && this.row == Row.UPGRADE) {
+		if (confirm && this.row == Row.GEAR) {
+			openGear();
+		} else if (confirm && this.row == Row.UPGRADE) {
 			toggleUpgrade();
 		} else if (confirm && this.row == Row.EFFECT) {
 			toggleEffect();
@@ -215,7 +236,9 @@ public class ShipSelectScreen extends Screen {
 			if (!area.contains(x, y))
 				continue;
 			this.row = each;
-			if (x < area.x + ARROW_WIDTH)
+			if (each == Row.GEAR)
+				openGear();
+			else if (x < area.x + ARROW_WIDTH)
 				change(each, -1);
 			else if (x >= area.x + area.width - ARROW_WIDTH)
 				change(each, 1);
@@ -263,6 +286,9 @@ public class ShipSelectScreen extends Screen {
 				this.skinIndex = Math.floorMod(this.skinIndex + step,
 						this.availableSkins.length);
 				loadout.selectSkin(this.availableSkins[this.skinIndex]);
+				break;
+			case GEAR:
+				// Opened with space or a click, nothing to browse.
 				break;
 			case UPGRADE:
 				// Browsing only: upgrades are switched with space or a click.
@@ -338,6 +364,8 @@ public class ShipSelectScreen extends Screen {
 						|| loadout.isShapeUnlocked(browsedShape());
 			case SKIN:
 				return loadout.isSkinUnlocked(this.availableSkins[this.skinIndex]);
+			case GEAR:
+				return true;
 			case UPGRADE:
 				return loadout.isOwned(browsedUpgrade());
 		default:
@@ -356,6 +384,8 @@ public class ShipSelectScreen extends Screen {
 						: browsedShape().getDisplayName();
 			case SKIN:
 				return this.availableSkins[this.skinIndex].getDisplayName();
+			case GEAR:
+				return "3 slots";
 			case EFFECT:
 				ShopItem effect = browsedEffect();
 				return effect == null ? "None" : effect.getName();
@@ -387,6 +417,8 @@ public class ShipSelectScreen extends Screen {
 			case SKIN:
 				return ShopCatalog.findByRef(ShopCategory.SKIN,
 						this.availableSkins[this.skinIndex].name());
+			case GEAR:
+				return null;
 			case UPGRADE:
 				return browsedUpgrade();
 		default:
@@ -423,6 +455,7 @@ public class ShipSelectScreen extends Screen {
 		boolean toggleRow = this.row == Row.UPGRADE || this.row == Row.EFFECT;
 		drawManager.drawKeyHints(this, toggleRow
 				? "up/down row | left/right browse | space on/off | esc back"
+				: this.row == Row.GEAR ? "up/down row | space open | esc back"
 				: "up/down row | left/right change | esc back");
 
 		drawManager.completeDrawing(this);
@@ -750,7 +783,7 @@ public class ShipSelectScreen extends Screen {
 
 	/** Ship stats, then what the selected row's choice means. */
 	private void drawInfo() {
-		Rectangle last = rowArea(Row.EFFECT);
+		Rectangle last = rowArea(Row.GEAR);
 		int lineHeight = drawManager.getSmallLineHeight();
 		int y = last.y + last.height + 22;
 
@@ -787,6 +820,7 @@ public class ShipSelectScreen extends Screen {
 		} else if (isUnlocked(this.row)) {
 			status = this.row == Row.UPGRADE ? "No upgrades in the shop"
 					: this.row == Row.EFFECT ? "No effects in the shop yet"
+					: this.row == Row.GEAR ? "Space to open your gear"
 					: choiceName(this.row) + " is equipped";
 			color = browsedEffect() == null && this.row == Row.EFFECT
 					? Color.GRAY : Color.GREEN;
@@ -849,9 +883,15 @@ public class ShipSelectScreen extends Screen {
 
 	private void drawStat(final String label, final double ratio,
 						  final String value, final int baseline) {
-		int barLeft = MARGIN + 120;
-		int barWidth = this.width - MARGIN * 2 - 120 - 40;
-		drawManager.drawSmallString(label, MARGIN + 4, baseline, Color.GRAY);
+		int labelX = MARGIN + 4;
+		// Size the label column from the actual text, so long labels such
+		// as "SHOTS PER SEC" never run underneath the progress bar.
+		int labelWidth = drawManager.getSmallStringWidth(label);
+		int barLeft = labelX + labelWidth + 12;
+		int valueX = this.width - MARGIN - 40;
+		int barWidth = Math.max(40, valueX - 8 - barLeft);
+
+		drawManager.drawSmallString(label, labelX, baseline, Color.GRAY);
 		drawManager.drawBox(barLeft, baseline - 8, barWidth, 8, BORDER);
 		drawManager.fillBox(barLeft + 1, baseline - 7,
 				(int) Math.round((barWidth - 1) * Math.min(1, ratio)), 7,

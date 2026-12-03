@@ -16,27 +16,49 @@ public final class MidBoss extends Entity implements Boss {
     private static final int MIN_SHOOTING_INTERVAL = 500;
     private static final int INTERVAL_REDUCTION = 30;
     private static final int BULLET_SPEED = 5;
-    /** Health points this boss starts an encounter with. */
+    /** Health points of the stage 5 boss. */
     private static final int MAX_HP = 2;
+    /** Health points of the Hive Warden, the stage 15 boss (SCRUM-93). */
+    public static final int HIVE_HP = 6;
+    /** Sideways gap between the three bullets of a Hive Warden volley. */
+    private static final int VOLLEY_GAP = 18;
+    /** Zigzag of Hive Warden bullets, same feel as the Weaver's (SCRUM-28). */
+    private static final int ZIGZAG_FRAMES = 12;
+    private static final int ZIGZAG_SPEED_X = 2;
+    private final int maxHp;
+    /** True for the Hive Warden: fires zigzag volleys instead of one shot. */
+    private final boolean hive;
     private final Cooldown animationCooldown = Core.getCooldown(500);
     private Cooldown shootCooldown;
     private int shootingInterval;
-    private int hp = MAX_HP;
+    private int hp;
     private boolean destroyed;
     private int speedX;
     private int speedY;
 
     public MidBoss(final int x, final int y, final SpriteType sprite) {
-        super(x, y, 32, 20, Color.ORANGE);
+        this(x, y, sprite, MAX_HP, false);
+    }
+
+    /**
+     * Creates a mid boss with its own health; the Hive Warden variant
+     * (SCRUM-93) fires three zigzag bullets per volley.
+     */
+    public MidBoss(final int x, final int y, final SpriteType sprite,
+            final int maxHp, final boolean hive) {
+        super(x, y, 32, 20, hive ? Color.MAGENTA : Color.ORANGE);
         if (sprite != SpriteType.MidBoss1 && sprite != SpriteType.MidBoss2)
             throw new IllegalArgumentException("Unsupported boss sprite: " + sprite);
         this.spriteType = sprite;
+        this.maxHp = maxHp;
+        this.hp = maxHp;
+        this.hive = hive;
     }
 
     public int getPointValue() { return DEFEAT_POINTS; }
     public boolean isDestroyed() { return destroyed; }
     public int getHp() { return hp; }
-    public int getMaxHp() { return MAX_HP; }
+    public int getMaxHp() { return maxHp; }
 
     public void update() {
         if (!destroyed && animationCooldown.checkFinished()) {
@@ -106,8 +128,17 @@ public final class MidBoss extends Entity implements Boss {
                 shootingInterval - INTERVAL_REDUCTION);
         shootCooldown = Core.getCooldown(shootingInterval);
         shootCooldown.reset();
-        bullets.add(BulletPool.getBullet(positionX + this.width / 2,
-                positionY + this.height, BULLET_SPEED));
+        if (!hive) {
+            bullets.add(BulletPool.getBullet(positionX + this.width / 2,
+                    positionY + this.height, BULLET_SPEED));
+            return true;
+        }
+        for (int side = -1; side <= 1; side++) {
+            Bullet bullet = BulletPool.getBullet(positionX + this.width / 2
+                    + side * VOLLEY_GAP, positionY + this.height, BULLET_SPEED);
+            bullet.setZigzag(ZIGZAG_FRAMES, ZIGZAG_SPEED_X);
+            bullets.add(bullet);
+        }
         return true;
     }
 }

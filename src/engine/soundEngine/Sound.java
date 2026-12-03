@@ -21,16 +21,32 @@ public enum Sound {
 	SHOOT("sounds/shoot.wav", Category.SFX),
 	/** Enemy ship destroyed. */
 	ENEMY_EXPLOSION("sounds/enemy_explosion.wav", Category.SFX),
-    /** Enemy ship hit (has HP > 1). */
-    ENEMY_HIT("sounds/enemy_hit.wav", Category.SFX),
-    /** Player ship damaged. */
-    PLAYER_DAMAGE("sounds/player_damage.wav", Category.SFX),
-    /** Player ship destroyed (game over). */
+	/** Enemy ship hit (has HP > 1). */
+	ENEMY_HIT("sounds/enemy_hit.wav", Category.SFX),
+	/** Player ship damaged. */
+	PLAYER_DAMAGE("sounds/player_damage.wav", Category.SFX),
+	/** Player ship destroyed (game over). */
 	PLAYER_EXPLOSION("sounds/player_death.wav", Category.SFX),
-    /** Player ship damaged. */
-	COIN_PICKUP("sounds/coin_pickup.wav", Category.SFX),
+	/** Coin collected. */
+	COIN_PICKUP("sounds/coin2.wav", Category.SFX),
 	/** Diamond picked up. */
 	DIAMOND_PICKUP("sounds/diamond_pickup.wav", Category.SFX),
+	/** Level 5 boss hit. */
+	BOSS_LEVEL5_HIT("sounds/boss_level5_hit.wav", Category.SFX),
+	/** Level 5 boss defeated. */
+	BOSS_LEVEL5_DEATH("sounds/boss_level5_death.wav", Category.SFX),
+	/** Level 10 boss hit. */
+	BOSS_LEVEL10_HIT("sounds/boss_level10_hit.wav", Category.SFX),
+	/** Level 10 boss defeated. */
+	BOSS_LEVEL10_DEATH("sounds/boss_level10_death.wav", Category.SFX),
+	/** Level 15 boss (Hive Warden) hit. */
+	BOSS_LEVEL15_HIT("sounds/boss_level15_hit.wav", Category.SFX),
+	/** Level 15 boss (Hive Warden) defeated: the last hit that empties its HP. */
+	BOSS_LEVEL15_DEATH("sounds/boss_level15_death.wav", Category.SFX),
+	/** Level 20 boss hit. */
+	BOSS_LEVEL20_HIT("sounds/boss_level20_hit.wav", Category.SFX),
+	/** Level 20 boss defeated: the last hit after its revive. */
+	BOSS_LEVEL20_DEATH("sounds/boss_level20_death.wav", Category.SFX),
 	/** Special item: shield collected or activated. */
 	ITEM_SHIELD("sounds/item_shield.wav", Category.SFX),
 	/** Special item: freeze collected or activated. */
@@ -46,7 +62,7 @@ public enum Sound {
 	/** Special item: bullet speed collected. */
 	ITEM_BULLET_SPEED("sounds/item_bullet_speed.wav", Category.SFX),
 	/** Item bought in the shop. */
-	PURCHASE("sounds/purchase.wav", Category.SFX),
+	PURCHASE("sounds/shop_buy.wav", Category.SFX),
 	/** Cursor moved to another menu entry. */
 	MENU_MOVE("sounds/menu_move.wav", Category.SFX),
 	/** Menu entry confirmed. */
@@ -66,6 +82,14 @@ public enum Sound {
 	BGM_TITLE("sounds/bgm_title.wav", Category.BGM),
 	/** Background music played during a run. */
 	BGM_GAME("sounds/bgm_game.wav", Category.BGM),
+	/** Background music for the level 5 boss. */
+	BGM_BOSS_LEVEL5("sounds/boss_placeholder.wav", Category.BGM),
+	/** Background music for the level 10 boss. */
+	BGM_BOSS_LEVEL10("sounds/boss_placeholder.wav", Category.BGM),
+	/** Background music for the level 15 boss. */
+	BGM_BOSS_LEVEL15("sounds/bgm_boss_level15.wav", Category.BGM),
+	/** Background music for the level 20 boss. */
+	BGM_BOSS_LEVEL20("sounds/bgm_boss_level20.wav", Category.BGM),
 	/** Background music of the shop and other menus. */
 	BGM_MENU("sounds/bgm_menu.wav", Category.BGM);
 

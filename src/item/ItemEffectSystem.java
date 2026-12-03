@@ -21,8 +21,20 @@ class ItemEffectSystem {
     private final TreeMap<Long, RunningEffect> running = new TreeMap<Long, RunningEffect>();
     /** Never reused within a run. Keeps increasing after clear. */
     private long nextEffectId = 1;
+    /** Card modifiers are applied when timed effects start or refresh. */
+    private double shieldDurationMultiplier = 1.0;
+    private double freezeDurationMultiplier = 1.0;
 
     ItemEffectSystem() { }
+
+    void setCardDurationMultipliers(double shieldMultiplier, double freezeMultiplier) {
+        if (!Double.isFinite(shieldMultiplier) || shieldMultiplier < 1.0
+                || !Double.isFinite(freezeMultiplier) || freezeMultiplier < 1.0) {
+            throw new IllegalArgumentException("Card duration multipliers must be finite and at least 1.0");
+        }
+        shieldDurationMultiplier = shieldMultiplier;
+        freezeDurationMultiplier = freezeMultiplier;
+    }
 
     /**
      * Read-only check of whether the effect can be applied. null if possible, otherwise the failure reason.
@@ -66,12 +78,13 @@ class ItemEffectSystem {
             return Applied.ok(existing.view());
         }
         if (existing != null && existing.refreshable()) {
-            existing.refresh(activeExtraMillis(item)); // Same effectId, duration and charges back to full.
+            existing.refresh(activeExtraMillis(item), durationMultiplier(item)); // Same effectId, duration and charges back to full.
             return Applied.ok(existing.view());
         }
         if (existing != null) return Applied.failed(GrantFailure.EFFECT_ALREADY_ACTIVE);
 
-        RunningEffect effect = new RunningEffect(nextEffectId++, item, activeExtraMillis(item));
+        RunningEffect effect = new RunningEffect(nextEffectId++, item, activeExtraMillis(item),
+            durationMultiplier(item));
         running.put(effect.effectId, effect); // Returns the View only after registering the source.
         return Applied.ok(effect.view());
     }
@@ -188,6 +201,12 @@ class ItemEffectSystem {
         return longLasting == null ? 0 : longLasting.item.magnitude.longValue();
     }
 
+    private double durationMultiplier(ItemInfo item) {
+        if (item.effectKind == EffectKind.SHIELD) return shieldDurationMultiplier;
+        if (item.effectKind == EffectKind.FREEZE) return freezeDurationMultiplier;
+        return 1.0;
+    }
+
     private RunningEffect findByKind(EffectKind kind) {
         for (RunningEffect effect : running.values()) if (effect.item.effectKind == kind) return effect;
         return null;
@@ -237,14 +256,20 @@ class ItemEffectSystem {
         /** Stack count of a stacking (UNTIL_RUN_END) effect. 0 otherwise. */
         int stacks;
 
-        RunningEffect(long effectId, ItemInfo item, long extraMillis) {
+        RunningEffect(long effectId, ItemInfo item, long extraMillis, double durationMultiplier) {
             this.effectId = effectId; this.item = item;
-            refresh(extraMillis);
+            refresh(extraMillis, durationMultiplier);
             stacks = stackable() ? 1 : 0;
         }
-        /** Sets the remaining time (plus extraMillis) and charges to the item's full values. */
-        void refresh(long extraMillis) {
-            remainingMillis = item.durationKind == DurationKind.TIMED ? item.durationMillis + extraMillis : 0;
+        /** Sets the remaining time and charges to their full values, including active card bonuses. */
+        void refresh(long extraMillis, double durationMultiplier) {
+            if (item.durationKind == DurationKind.TIMED) {
+                long baseDuration = Math.max(1L, Math.round(item.durationMillis.doubleValue() * durationMultiplier));
+                remainingMillis = baseDuration > Long.MAX_VALUE - extraMillis
+                    ? Long.MAX_VALUE : baseDuration + extraMillis;
+            } else {
+                remainingMillis = 0;
+            }
             remainingCharges = item.effectKind == EffectKind.SHIELD ? item.charges : null;
         }
         boolean timed() { return item.durationKind == DurationKind.TIMED; }
