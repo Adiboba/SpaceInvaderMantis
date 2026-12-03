@@ -4,9 +4,9 @@ import java.awt.Color;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.HashSet;
 import engine.Achievement.Requirement;
 
 import engine.DrawManager.SpriteType;
@@ -68,6 +68,9 @@ public class AchievementManager {
 	private List<Achievement> normalAchievements;
 	/** Tier achievements, shown on page 2 of the achievements screen. */
 	private List<Achievement> tierAchievements;
+	/** Snapshot of distinct owned gear IDs, refreshed from GearSystem. */
+	private Set<String> ownedGearIds = Collections.emptySet();
+	private static final String[] GEAR_SLOTS = {"wing", "engine", "thrusters"};
 
 	/** Creates the manager and loads the saved player profile. */
 	public AchievementManager() {
@@ -89,6 +92,8 @@ public class AchievementManager {
 		addFleetMasterAchievement();
 		addLastLifeChallengeAchievement();
 		addNoItemChallengeAchievement();
+		addEpicGearAchievement();
+		addLegendaryGearAchievement();
 
 		// Page 2: tier achievements. The tier team adds theirs below,
 		// using addTierAchievement(...).
@@ -101,6 +106,7 @@ public class AchievementManager {
 		addAccuracyAchievements();
         addRunCoinAchievements();
 		addItemUseAchievements();
+		addGearCollectionAchievements();
 	}
 
 	/** Adds the First Flight achievement. */
@@ -305,6 +311,43 @@ public class AchievementManager {
 				new Color(255, 215, 0)));
 	}
 
+
+
+	/** Adds the normal achievement for obtaining one Epic gear piece. */
+	private void addEpicGearAchievement() {
+		addNormalAchievement(new Achievement("epic_gear_collector",
+				"Epic Collector", "Obtain at least one Epic gear piece.", 1,
+				SpriteType.Trophy, this.playerProfile.isAchievementUnlocked("epic_gear_collector"),
+				Requirement.GEAR_ACQUISITION, new Color(194, 123, 255)));
+	}
+
+	/** Adds the normal achievement for obtaining one Legendary gear piece. */
+	private void addLegendaryGearAchievement() {
+		addNormalAchievement(new Achievement("legendary_gear_collector",
+				"Legendary Collector", "Obtain at least one Legendary gear piece.", 1,
+				SpriteType.Trophy, this.playerProfile.isAchievementUnlocked("legendary_gear_collector"),
+				Requirement.GEAR_ACQUISITION, new Color(255, 203, 61)));
+	}
+
+	/** Adds the four progressive Honored One and Seventh Ring Devil collection achievements. */
+	private void addGearCollectionAchievements() {
+		addTierAchievement(new Achievement("honor_initiate", "Honored Initiate",
+				"Complete The Honored One set with all 3 pieces at Epic rarity or higher.", 3,
+				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("honor_initiate"),
+				Requirement.GEAR_COLLECTION, new Color(245, 190, 45)));
+		addTierAchievement(new Achievement("true_honor", "True Honor",
+				"Complete The Honored One set with all 3 pieces at Legendary rarity.", 3,
+				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("true_honor"),
+				Requirement.GEAR_COLLECTION, new Color(245, 190, 45)));
+		addTierAchievement(new Achievement("devil_initiate", "Devil Initiate",
+				"Complete Seventh Ring Devil set with all 3 pieces at Epic rarity or higher.", 3,
+				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("devil_initiate"),
+				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)));
+		addTierAchievement(new Achievement("true_devil", "True Devil",
+				"Complete Seventh Ring Devil set with all 3 pieces at Legendary rarity.", 3,
+				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("true_devil"),
+				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)));
+	}
 
 
 	/**
@@ -536,12 +579,82 @@ public class AchievementManager {
 		return this.playerProfile.getTotalItemsUsed();
 	}
 
+	/**
+	 * Refreshes gear achievements from the inventory's distinct owned gear IDs.
+	 * Epic and Legendary pieces can complete Initiate sets in any rarity mix;
+	 * True achievements require three Legendary pieces.
+	 *
+	 * @param ownedIds Distinct gear IDs currently owned.
+	 * @return Achievements newly unlocked by this refresh.
+	 */
+	public final List<Achievement> recordGearCollection(final Set<String> ownedIds) {
+		this.ownedGearIds = ownedIds == null ? Collections.emptySet()
+				: Collections.unmodifiableSet(new HashSet<String>(ownedIds));
+		List<Achievement> unlocked = new ArrayList<Achievement>();
+
+		addGearUnlock(unlocked, "epic_gear_collector", hasOwnedRarity("_epic"));
+		addGearUnlock(unlocked, "legendary_gear_collector", hasOwnedRarity("_legendary"));
+
+		int honoredEpicPlus = countGearSetPieces("set_a", false);
+		int honoredLegendary = countGearSetPieces("set_a", true);
+		int devilEpicPlus = countGearSetPieces("set_b", false);
+		int devilLegendary = countGearSetPieces("set_b", true);
+
+		addGearUnlock(unlocked, "honor_initiate", honoredEpicPlus == GEAR_SLOTS.length);
+		addGearUnlock(unlocked, "true_honor", honoredLegendary == GEAR_SLOTS.length);
+		addGearUnlock(unlocked, "devil_initiate", devilEpicPlus == GEAR_SLOTS.length);
+		addGearUnlock(unlocked, "true_devil", devilLegendary == GEAR_SLOTS.length);
+
+		if (!unlocked.isEmpty()) saveProfile();
+		return Collections.unmodifiableList(unlocked);
+	}
+
+	/** Adds an achievement to the result list and profile without saving each one separately. */
+	private void addGearUnlock(final List<Achievement> unlocked, final String id,
+			final boolean conditionMet) {
+		if (!conditionMet) return;
+		Achievement achievement = unlockWithoutSaving(id);
+		if (achievement != null) unlocked.add(achievement);
+	}
+
+	private boolean hasOwnedRarity(final String raritySuffix) {
+		for (String id : this.ownedGearIds)
+			if (id != null && id.endsWith(raritySuffix)) return true;
+		return false;
+	}
+
+	/** Counts each required slot once, so duplicate copies never add progress. */
+	private int countGearSetPieces(final String setId, final boolean legendaryOnly) {
+		int count = 0;
+		for (String slot : GEAR_SLOTS) {
+			String base = setId + "_" + slot + "_";
+			boolean owned = legendaryOnly
+					? this.ownedGearIds.contains(base + "legendary")
+					: this.ownedGearIds.contains(base + "epic")
+						|| this.ownedGearIds.contains(base + "legendary");
+			if (owned) count++;
+		}
+		return count;
+	}
+
+	private int getGearCollectionProgress(final String achievementId) {
+		switch (achievementId) {
+		case "honor_initiate": return countGearSetPieces("set_a", false);
+		case "true_honor": return countGearSetPieces("set_a", true);
+		case "devil_initiate": return countGearSetPieces("set_b", false);
+		case "true_devil": return countGearSetPieces("set_b", true);
+		default: return 0;
+		}
+	}
+
 	/** @return Requirement text suitable for the achievement screen. */
 	public final String getRequirementText(final Achievement achievement) {
 		if (achievement.getId().startsWith("item_use_"))
 			return achievement.getDescription();
         if (achievement.getRequirement() == Requirement.ACCURACY
-                || achievement.getRequirement() == Requirement.LEVEL_CHALLENGE)
+                || achievement.getRequirement() == Requirement.LEVEL_CHALLENGE
+                || achievement.getRequirement() == Requirement.GEAR_ACQUISITION
+                || achievement.getRequirement() == Requirement.GEAR_COLLECTION)
             return achievement.getDescription();
 		if (achievement.getRequirement() == Requirement.LEVEL10_ALL_SHIPS
 				|| achievement.getRequirement() == Requirement.FLAWLESS_LEVELS
@@ -556,6 +669,10 @@ public class AchievementManager {
 	public final String getProgressText(final Achievement achievement) {
 		if (achievement.isUnlocked())
 			return "UNLOCKED";
+		if (achievement.getRequirement() == Requirement.GEAR_ACQUISITION)
+			return "LOCKED";
+		if (achievement.getRequirement() == Requirement.GEAR_COLLECTION)
+			return getGearCollectionProgress(achievement.getId()) + "/" + GEAR_SLOTS.length;
 		if (achievement.getRequirement() == Requirement.LEVEL10_ALL_SHIPS) {
 			if (!this.level10RosterConfigured)
 				return "PENDING";
@@ -653,11 +770,17 @@ public class AchievementManager {
 	 * @return The achievement if it was just unlocked, otherwise null.
 	 */
 	private Achievement unlockById(final String id) {
+		Achievement achievement = unlockWithoutSaving(id);
+		if (achievement != null) saveProfile();
+		return achievement;
+	}
+
+	/** Unlocks an achievement in memory; the caller decides when to persist. */
+	private Achievement unlockWithoutSaving(final String id) {
 		for (Achievement achievement : getAchievements())
 			if (achievement.getId().equals(id) && !achievement.isUnlocked()) {
 				achievement.unlock();
 				this.playerProfile.unlockAchievement(id);
-				saveProfile();
 				return achievement;
 			}
 		return null;

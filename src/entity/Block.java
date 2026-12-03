@@ -10,7 +10,7 @@ public final class Block extends Entity {
 
 	/** What a block does when a bullet hits it. */
 	public enum Type {
-		/** Breaks after a few hits and darkens as it cracks. */
+		/** Breaks after a few hits and cracks a bit more each time. */
 		ROCK,
 		/** Never breaks; bounces bullets off to the side. */
 		MIRROR,
@@ -18,16 +18,11 @@ public final class Block extends Entity {
 		VOLATILE
 	}
 
-	/** Width and height of every block, in pixels. */
-	public static final int SIZE = 24;
+	/** Width and height of every block, in pixels: a slim plate (SCRUM-118). */
+	public static final int WIDTH = 44;
+	public static final int HEIGHT = 16;
 	/** Hits a rock takes before it breaks. */
 	public static final int ROCK_HITS = 3;
-
-	/** Rock colours, from cracked (1 hit left) to whole (3 hits left). */
-	private static final Color[] ROCK_COLORS = { new Color(95, 85, 80),
-			new Color(135, 125, 118), new Color(175, 165, 155) };
-	private static final Color MIRROR_COLOR = new Color(150, 230, 255);
-	private static final Color VOLATILE_COLOR = new Color(255, 110, 40);
 
 	private final Type type;
 	private int hitsLeft;
@@ -43,10 +38,9 @@ public final class Block extends Entity {
 	 *            What the block does when hit.
 	 */
 	public Block(final int positionX, final int positionY, final Type type) {
-		super(positionX, positionY, SIZE, SIZE, Color.WHITE);
+		super(positionX, positionY, WIDTH, HEIGHT, Color.WHITE);
 		this.type = type;
 		this.hitsLeft = type == Type.ROCK ? ROCK_HITS : 1;
-		updateColor();
 	}
 
 	/** @return What the block does when hit. */
@@ -73,18 +67,7 @@ public final class Block extends Entity {
 		if (this.type == Type.MIRROR || isDestroyed())
 			return false;
 		this.hitsLeft--;
-		updateColor();
 		return isDestroyed();
 	}
 
-	/** Picks the colour for the type and, for rocks, how cracked it is. */
-	private void updateColor() {
-		if (this.type == Type.MIRROR)
-			setColor(MIRROR_COLOR);
-		else if (this.type == Type.VOLATILE)
-			setColor(VOLATILE_COLOR);
-		else if (this.hitsLeft > 0)
-			setColor(ROCK_COLORS[this.hitsLeft - 1]);
-	}
 }
-

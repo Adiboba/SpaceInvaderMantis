@@ -31,7 +31,7 @@ public final class EffectIntegrationTest {
         check(p.isOwned(item) || p.purchase(item, shop.Currency.COINS) == PurchaseManager.PurchaseResult.SUCCESS,
                 "Purchase " + item.getName());
     }
-    private static BufferedImage canvas() throws Exception {
+    private static BufferedImage canvas(DrawManager drawManager) throws Exception {
         BufferedImage image = new BufferedImage(448, 520, BufferedImage.TYPE_INT_RGB);
         Graphics g = image.getGraphics();
         field(DrawManager.class, "backBufferGraphics").set(null, g);
@@ -39,6 +39,8 @@ public final class EffectIntegrationTest {
             Font font = (Font) field(DrawManager.class, "font" + suffix).get(null);
             field(DrawManager.class, "font" + suffix + "Metrics").set(null, g.getFontMetrics(font));
         }
+        Font mediumFont = (Font) field(DrawManager.class, "fontMedium").get(null);
+        field(DrawManager.class, "fontMediumMetrics").set(drawManager, g.getFontMetrics(mediumFont));
         return image;
     }
     @SuppressWarnings({"unchecked", "rawtypes"})
@@ -48,16 +50,32 @@ public final class EffectIntegrationTest {
         // Verify every resource's bit pattern against its registered sprite, not just its size.
         Map<DrawManager.SpriteType, boolean[][]> sprites =
                 (Map<DrawManager.SpriteType, boolean[][]>) field(DrawManager.class, "spriteMap").get(null);
-        java.util.List<String> bits = new ArrayList<>();
-        for (String line : Files.readAllLines(Paths.get("res/graphics")))
-            if (line.matches("[01]+")) bits.add(line);
-        check(bits.size() == sprites.size(), "All sprites registered");
-        int index = 0;
-        for (Map.Entry<DrawManager.SpriteType, boolean[][]> entry : sprites.entrySet()) {
-            StringBuilder actual = new StringBuilder();
-            for (boolean[] col : entry.getValue()) for (boolean pixel : col) actual.append(pixel ? '1' : '0');
-            check(actual.toString().equals(bits.get(index++)), "Sprite order/data " + entry.getKey());
+        StringBuilder bits = new StringBuilder();
+        for (String line : Files.readAllLines(Paths.get("res/graphics"))) {
+            if (line.trim().startsWith("//")) continue;
+            for (int i = 0; i < line.length(); i++) {
+                char bit = line.charAt(i);
+                if (bit == '0' || bit == '1') bits.append(bit);
+            }
         }
+        int position = 0;
+        for (Map.Entry<DrawManager.SpriteType, boolean[][]> entry : sprites.entrySet()) {
+            boolean[][] image = entry.getValue();
+            int requiredBits = image.length * image[0].length;
+            check(position + requiredBits <= bits.length(),
+                    "Sprite data exists for " + entry.getKey());
+            for (int x = 0; x < image.length; x++) {
+                for (int y = 0; y < image[x].length; y++) {
+                    boolean expected = bits.charAt(position++) == '1';
+                    check(image[x][y] == expected,
+                            "Sprite order/data " + entry.getKey() + " at [" + x + "][" + y + "]");
+                }
+            }
+        }
+        // FileManager loads every registered sprite in order and intentionally permits
+        // trailing resource bits. Other branches may carry additional graphics data before
+        // their matching DrawManager registrations are merged, so validate the registered
+        // sprites above without hard-coding the contents of the unused tail.
         CurrencyManager.getInstance().addCoins(10000);
         PurchaseManager p = PurchaseManager.getInstance();
         buy(p, ShopCatalog.findByRef(ShopCategory.SHIP, ShipType.BIG_BULLET.name()));
@@ -84,7 +102,7 @@ public final class EffectIntegrationTest {
         ShipSelectScreen customize = new ShipSelectScreen(448, 520, 60);
         Class rowType = Class.forName("screen.ShipSelectScreen$Row");
         Object[] rows = rowType.getEnumConstants();
-        check(rows.length == 5, "Look and effect rows coexist");
+        check(rows.length == 6, "Ship, look, skin, upgrade, effect, and gear rows coexist");
         Object lookRow = Enum.valueOf(rowType, "SHAPE");
         Object effectRow = Enum.valueOf(rowType, "EFFECT");
         call(customize, "change", new Class[]{rowType, int.class}, effectRow, 1);
@@ -94,7 +112,7 @@ public final class EffectIntegrationTest {
         check(p.getSelectedShape(ShipType.BIG_BULLET) == null, "Look navigation still works");
         call(customize, "change", new Class[]{rowType, int.class}, lookRow, 1);
         check(p.getSelectedShape(ShipType.BIG_BULLET) == shape, "Look restored");
-        BufferedImage image = canvas();
+        BufferedImage image = canvas(dm);
         dm.drawScreenTitle(customize, "Customize");
         call(customize, "drawPreview", new Class[]{});
         for (Object row : rows) call(customize, "drawRow", new Class[]{rowType}, row);
@@ -110,13 +128,13 @@ public final class EffectIntegrationTest {
         for (String tab : new String[]{"LOOKS", "EFFECTS"}) {
             call(shop, "showTab", new Class[]{tabType}, Enum.valueOf(tabType, tab));
             check(((java.util.List<?>) get(shop, "entries")).size() == (tab.equals("LOOKS") ? 12 : 4), "Shop entries " + tab);
-            image = canvas(); dm.drawScreenTitle(shop, "Shop");
+            image = canvas(dm); dm.drawScreenTitle(shop, "Shop");
             for (String method : new String[]{"drawBalances","drawTabs","drawList","drawDetail"})
                 call(shop, method, new Class[]{});
             dm.drawKeyHints(shop, "arrows/click select | C coins | V diamonds | esc back");
             if (args.length > 0) ImageIO.write(image,"png",new File(args[0], "shop-" + tab + ".png"));
         }
-        GameSettings settings = (GameSettings) field(Core.class, "SETTINGS_LEVEL_6").get(null);
+        GameSettings settings = LevelTable.all().get(5);
         GameScreen game = new GameScreen(new GameState(6,0,3,0,0,0), settings, false,448,520,60);
         game.initialize();
         Ship ship = (Ship)get(game,"ship");
@@ -135,7 +153,7 @@ public final class EffectIntegrationTest {
             check((Integer)get(lightning,"streak") == (hit==1?0:1), "Lightning only on final hit " + hit);
         }
         Bullet big = BulletPool.getCustomBullet(200,300,-6,18,30);
-        image = canvas(); dm.drawBulletTrail(big); dm.drawEntity(big,200,300);
+        image = canvas(dm); dm.drawBulletTrail(big); dm.drawEntity(big,200,300);
         check(big.getWidth()==18 && big.getHeight()==30, "Comet does not change Big Bullet dimensions");
         System.out.println("EffectIntegrationTest: " + checks + " checks passed");
     }

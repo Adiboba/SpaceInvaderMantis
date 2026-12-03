@@ -1,5 +1,7 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardRewardSystem;
@@ -7,7 +9,8 @@ import cardsystem.CardSystem;
 import java.util.Random;
 
 public final class CardRewardTest {
-    public static void main(String[] args) {
+    @Test
+    public void cardRewardsFollowExpectedSchedule() {
         CardSystem system = new CardSystem(new Random(77));
         system.initialize();
         system.startRun(CardAPI.ShipProfile.empty("standard", "Standard"));

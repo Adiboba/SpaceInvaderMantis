@@ -56,6 +56,7 @@ import entity.Boss;
 import entity.MidBoss;
 import entity.FinalBoss;
 import entity.Dreadnought;
+import entity.Warden;
 import entity.EnemyShipFormation;
 import entity.Entity;
 import entity.Particle;
@@ -1287,16 +1288,16 @@ public class GameScreen extends Screen {
 	}
 
 	/**
-	 * Builds the boss of a boss level (SCRUM-93): stage 5 mid boss, stage 10
-	 * final boss, stage 15 Hive Warden and stage 20 reviving final boss.
+	 * Builds the boss of a boss level (SCRUM-93): stage 5 WARDEN-5
+	 * (SCRUM-120), stage 10 final boss, stage 15 Hive Warden and stage 20
+	 * reviving final boss.
 	 *
 	 * @return The boss for the current level.
 	 */
 	private Boss createBoss() {
 		switch (this.level) {
 			case 5:
-				return new MidBoss(this.width / 2 - 16, 60,
-						DrawManager.SpriteType.MidBoss1);
+				return new Warden(this.width / 2);
 			case 15:
 				return new MidBoss(this.width / 2 - 16, 60,
 						DrawManager.SpriteType.MidBoss1, MidBoss.HIVE_HP, true);

@@ -1,11 +1,7 @@
 package entity;
 
 import java.awt.Color;
-import java.awt.Graphics2D;
 import java.awt.Polygon;
-import java.awt.RenderingHints;
-import java.awt.Shape;
-import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 
 /**
@@ -13,9 +9,9 @@ import java.awt.image.BufferedImage;
  * armoured war-saucer with crab-arm pylons, horns, a grinning dome and a
  * reactor core. Every armour part is shaded from its own mask (bright top
  * rim, light face, dark underside) and the whole sprite gets a dark outline.
- * Frames are drawn once and cached.
+ * Frames are drawn once and cached. Drawing tools come from BossPixelArt.
  */
-final class DreadnoughtArt {
+final class DreadnoughtArt extends BossPixelArt {
 
 	/** Canvas size of one frame, in art pixels. */
 	static final int W = 160;
@@ -51,16 +47,12 @@ final class DreadnoughtArt {
 	/** Cached frames: [phase 1 or 2][frame]. */
 	private static final BufferedImage[][] CACHE = new BufferedImage[2][FRAMES];
 
-	private BufferedImage img;
 	private int f;
 	private double t;
 	private boolean overload;
 
 	private DreadnoughtArt() {
-	}
-
-	private static Color c(final int rgb) {
-		return new Color(rgb);
+		super(W, H, CX, OX);
 	}
 
 	/**
@@ -84,7 +76,6 @@ final class DreadnoughtArt {
 		this.f = frame;
 		this.t = frame / (double) FRAMES;
 		this.overload = phase2;
-		this.img = new BufferedImage(W, H, BufferedImage.TYPE_INT_ARGB);
 		rearFins();
 		pylon(false);
 		pylon(true);
@@ -95,129 +86,8 @@ final class DreadnoughtArt {
 		core();
 		chin();
 		rimLights();
-		outline();
+		outline(OUT);
 		return this.img;
-	}
-
-	// ---------------------------------------------------------------- raster
-
-	/** Design-space pixel. */
-	private void px(final int x, final int y, final Color col) {
-		put(x + OX, y, col);
-	}
-
-	/** Canvas-space pixel. */
-	private void put(final int x, final int y, final Color col) {
-		if (x >= 0 && y >= 0 && x < W && y < H)
-			this.img.setRGB(x, y, col.getRGB());
-	}
-
-	private void pxM(final int x, final int y, final Color col) {
-		px(x, y, col);
-		px(2 * CX - 1 - x, y, col);
-	}
-
-	private static Polygon poly(final int... xy) {
-		Polygon p = new Polygon();
-		for (int i = 0; i < xy.length; i += 2)
-			p.addPoint(xy[i], xy[i + 1]);
-		return p;
-	}
-
-	private static Polygon mirror(final Polygon p) {
-		Polygon m = new Polygon();
-		for (int i = 0; i < p.npoints; i++)
-			m.addPoint(2 * CX - p.xpoints[i], p.ypoints[i]);
-		return m;
-	}
-
-	private static Shape oval(final double x, final double y, final double w, final double h) {
-		return new Ellipse2D.Double(x, y, w, h);
-	}
-
-	/** Pixel mask of a shape, in canvas space. */
-	private static boolean[][] mask(final Shape s) {
-		BufferedImage m = new BufferedImage(W, H, BufferedImage.TYPE_BYTE_BINARY);
-		Graphics2D g = m.createGraphics();
-		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-		g.setColor(Color.WHITE);
-		g.translate(OX, 0);
-		g.fill(s);
-		g.dispose();
-		boolean[][] r = new boolean[W][H];
-		for (int x = 0; x < W; x++)
-			for (int y = 0; y < H; y++)
-				r[x][y] = (m.getRGB(x, y) & 0xffffff) != 0;
-		return r;
-	}
-
-	private static boolean in(final boolean[][] m, final int x, final int y) {
-		return x >= 0 && y >= 0 && x < W && y < H && m[x][y];
-	}
-
-	private void flat(final Shape s, final Color col) {
-		boolean[][] m = mask(s);
-		for (int x = 0; x < W; x++)
-			for (int y = 0; y < H; y++)
-				if (m[x][y])
-					put(x, y, col);
-	}
-
-	private void flatM(final Polygon p, final Color col) {
-		flat(p, col);
-		flat(mirror(p), col);
-	}
-
-	/**
-	 * Bevel shading from the part's own mask, lit from the upper left: top
-	 * edge brightest, next row light, bottom two rows dark, left edge light,
-	 * right edge dark, the rest the base tone.
-	 */
-	private void bevel(final Shape s, final Color[] pal, final int base) {
-		boolean[][] m = mask(s);
-		Color dark = pal[Math.max(0, base - 1)];
-		Color mid = pal[base];
-		Color light = pal[Math.min(pal.length - 1, base + 1)];
-		Color hi = pal[Math.min(pal.length - 1, base + 2)];
-		for (int x = 0; x < W; x++)
-			for (int y = 0; y < H; y++) {
-				if (!m[x][y])
-					continue;
-				Color col = mid;
-				if (!in(m, x, y - 1))
-					col = hi;
-				else if (!in(m, x, y - 2))
-					col = light;
-				else if (!in(m, x, y - 3) && in(m, x, y + 3))
-					col = ((x + y) % 2 == 0) ? light : mid;
-				else if (!in(m, x, y + 1) || !in(m, x, y + 2))
-					col = dark;
-				else if (!in(m, x - 1, y))
-					col = light;
-				else if (!in(m, x + 1, y))
-					col = dark;
-				put(x, y, col);
-			}
-	}
-
-	private void bevelM(final Polygon p, final Color[] pal, final int base) {
-		bevel(p, pal, base);
-		bevel(mirror(p), pal, base);
-	}
-
-	private void line(final int x0, final int y0, final int x1, final int y1, final Color col) {
-		int n = Math.max(1, Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)));
-		for (int i = 0; i <= n; i++)
-			px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, col);
-	}
-
-	private void lineM(final int x0, final int y0, final int x1, final int y1, final Color col) {
-		line(x0, y0, x1, y1, col);
-		line(2 * CX - 1 - x0, y0, 2 * CX - 1 - x1, y1, col);
-	}
-
-	private static int xs(final boolean right, final int x) {
-		return right ? 2 * CX - 1 - x : x;
 	}
 
 	// ----------------------------------------------------- parts, back to front
@@ -452,18 +322,5 @@ final class DreadnoughtArt {
 			pxM(spots[i][0], spots[i][1], on);
 			pxM(spots[i][0] + 1, spots[i][1], on);
 		}
-	}
-
-	/** Dark 1-pixel outline around the whole sprite. */
-	private void outline() {
-		boolean[][] solid = new boolean[W][H];
-		for (int x = 0; x < W; x++)
-			for (int y = 0; y < H; y++)
-				solid[x][y] = (this.img.getRGB(x, y) >>> 24) != 0;
-		for (int x = 0; x < W; x++)
-			for (int y = 0; y < H; y++)
-				if (!solid[x][y] && (in(solid, x - 1, y) || in(solid, x + 1, y)
-						|| in(solid, x, y - 1) || in(solid, x, y + 1)))
-					this.img.setRGB(x, y, OUT.getRGB());
 	}
 }

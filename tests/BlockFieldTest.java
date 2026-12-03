@@ -1,5 +1,6 @@
 import java.util.HashSet;
 import java.util.Set;
+import engine.BlockArt;
 import engine.BlockField;
 import engine.DrawManager.SpriteType;
 import entity.Block;
@@ -27,8 +28,8 @@ public final class BlockFieldTest {
 
 	/** A bullet sitting on the centre of a block. */
 	private static Bullet bulletOn(Block block, int speed) {
-		return new Bullet(block.getPositionX() + Block.SIZE / 2 - 3,
-				block.getPositionY() + Block.SIZE / 2 - 5, speed);
+		return new Bullet(block.getPositionX() + Block.WIDTH / 2 - 3,
+				block.getPositionY() + Block.HEIGHT / 2 - 5, speed);
 	}
 
 	public static void main(String[] args) {
@@ -88,6 +89,19 @@ public final class BlockFieldTest {
 		field.crush(enemies);
 		check(field.getBlocks().size() == 1, "an enemy on a block crushes it");
 
+		// 7. Plate art (SCRUM-118): plate sized, one look per rock damage stage.
+		Block plate = new Block(0, 0, Block.Type.ROCK);
+		java.awt.image.BufferedImage whole = BlockArt.image(plate);
+		check(whole.getWidth() == Block.WIDTH && whole.getHeight() == Block.HEIGHT, "art is plate sized");
+		check(Block.WIDTH > Block.HEIGHT, "blocks are plates, not squares");
+		plate.hit();
+		java.awt.image.BufferedImage cracked = BlockArt.image(plate);
+		plate.hit();
+		java.awt.image.BufferedImage broken = BlockArt.image(plate);
+		check(whole != cracked && cracked != broken && whole != broken, "each rock stage has its own art");
+		check(BlockArt.image(new Block(0, 0, Block.Type.MIRROR)) != BlockArt.image(new Block(0, 0, Block.Type.VOLATILE)),
+				"mirror and volatile look different");
+		
 		System.out.println("BlockFieldTest: " + checks + " checks passed");
 	}
 }

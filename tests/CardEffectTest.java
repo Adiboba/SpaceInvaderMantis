@@ -1,5 +1,7 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
@@ -15,7 +17,8 @@ public final class CardEffectTest {
         @Override public double nextDouble() { return 0.0; }
     }
 
-    public static void main(String[] args) {
+    @Test
+    public void cardEffectsStackAndApplyCorrectly() {
         CardSystem system = new CardSystem(new AlwaysProcRandom());
         system.initialize();
         Map<String, Double> stats = new LinkedHashMap<String, Double>();
