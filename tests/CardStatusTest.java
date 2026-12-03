@@ -1,5 +1,7 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
@@ -8,7 +10,8 @@ import java.awt.image.BufferedImage;
 import java.util.Random;
 
 public final class CardStatusTest {
-    public static void main(String[] args) {
+    @Test
+    public void cardSystemReportsValidStatusAndRenders() {
         CardSystem system = new CardSystem(new Random(5));
         CardTestSupport.check(system.api().getStatus().getState()
                 == CardAPI.SystemStatus.State.NOT_INITIALIZED, "initial state is NOT_INITIALIZED");

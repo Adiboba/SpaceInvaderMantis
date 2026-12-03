@@ -9,6 +9,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Properties;
@@ -176,6 +177,17 @@ public final class GearSystem {
 
     /** How many copies of this gear the player owns, 0 if none. */
     public int getOwnedCount(GearInfo gear) { return inventory.count(gear.id); }
+
+    /**
+     * Stable IDs of distinct gear pieces currently owned. Duplicate copies are
+     * represented once, which is what collection achievements need.
+     */
+    public Set<String> getOwnedGearIds() {
+        Set<String> ownedIds = new HashSet<>();
+        for (GearInfo gear : GearCatalog.all())
+            if (inventory.count(gear.id) > 0) ownedIds.add(gear.id);
+        return Collections.unmodifiableSet(ownedIds);
+    }
 
     /** Copies owned that are not on any ship. */
     public int getFreeCount(GearInfo gear) { return inventory.count(gear.id) - inventory.used(gear.id); }

@@ -1,12 +1,15 @@
 package cardsystem.tests;
 
+import org.junit.jupiter.api.Test;
+
 import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
 import java.util.Random;
 
 public final class CardLoadoutTest {
-    public static void main(String[] args) {
+    @Test
+    public void cardLoadoutRulesAreEnforced() {
         CardSystem system = new CardSystem(new Random(2));
         system.initialize();
         system.startRun(CardAPI.ShipProfile.empty("standard", "Standard"));

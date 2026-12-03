@@ -39,6 +39,32 @@ Register your team by adding one row to the table below and submitting the chang
 - Runtime requirement inherited from the upstream project: Java 7 or later
 - Before implementing a feature, build and run the baseline game and analyze the relevant source code.
 
+## Build and Tests
+
+The test suite uses JUnit 5 (JUnit Platform Console Standalone 1.10.2) for the
+Card and Gear batches. The first run downloads the official JUnit JAR into
+`lib/` when it is missing:
+
+```bash
+bash scripts/ensure-junit.sh
+bash scripts/test.sh
+```
+
+The runner compiles all sources under `src/` and `tests/`, runs six Card tests
+and four Gear tests with JUnit 5, then runs the remaining 17 legacy test classes
+through their existing `main()` methods. Each suite runs in its own working
+folder so saved game state cannot leak between tests. A failed JUnit test or
+legacy test returns a non-zero exit code and fails the CI job.
+
+GitHub Actions installs `xvfb` before running the script. The script uses a
+fresh virtual display when `xvfb-run` is available. Linux classpaths use `:`;
+Windows classpaths use `;`.
+
+The JUnit dependency is stored at
+`lib/junit-platform-console-standalone-1.10.2.jar`. Run the bootstrap script to
+download the official binary, then add it to Git so local builds can use the
+same pinned dependency.
+
 ## Attribution and Licensing
 
 This course project is based on [RobertoIA/Invaders](https://github.com/RobertoIA/Invaders). The upstream repository does not currently declare an open-source license. This repository therefore does not assert a new open-source license over the upstream code or third-party assets. Any permission or licensing terms confirmed by the relevant rights holders should be documented here before redistribution beyond the permissions provided through GitHub.
