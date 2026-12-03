@@ -37,7 +37,9 @@ public final class KeyBindings {
 		/** Uses the item in slot 3. */
 		ITEM_3("Item 3", KeyEvent.VK_3),
 		/** Uses the item in slot 4 (only with the extra slot equip). */
-		ITEM_4("Item 4", KeyEvent.VK_4);
+		ITEM_4("Item 4", KeyEvent.VK_4),
+		/** Activates the equipped Doom card. */
+		DOOM("Activate Doom", KeyEvent.VK_F);
 
 		/** Name shown in the settings screen. */
 		private final String label;
@@ -97,6 +99,16 @@ public final class KeyBindings {
 			Map<Action, Integer> merged =
 					new EnumMap<Action, Integer>(this.keys);
 			merged.putAll(saved);
+			// Doom was added after existing saved profiles were created. If an
+			// older profile already assigned F to another action, preserve that
+			// binding and move Doom to the first free letter instead of resetting
+			// the player's entire control layout.
+			if (!saved.containsKey(Action.DOOM)
+					&& isKeyUsedByAnotherAction(merged, Action.DOOM,
+						Action.DOOM.getDefaultKey())) {
+				int unusedKey = firstUnusedLetter(merged, Action.DOOM);
+				if (unusedKey > 0) merged.put(Action.DOOM, unusedKey);
+			}
 			if (isValidSet(merged)) {
 				this.keys.putAll(merged);
 				this.logger.info("Loaded key bindings.");
@@ -303,6 +315,27 @@ public final class KeyBindings {
 	 *            Bindings to check.
 	 * @return True if the bindings can be used.
 	 */
+	private static boolean isKeyUsedByAnotherAction(
+			final Map<Action, Integer> candidate, final Action ignoredAction,
+			final int keyCode) {
+		for (Map.Entry<Action, Integer> entry : candidate.entrySet()) {
+			if (entry.getKey() != ignoredAction
+					&& entry.getValue() != null
+					&& entry.getValue().intValue() == keyCode) return true;
+		}
+		return false;
+	}
+
+	private static int firstUnusedLetter(final Map<Action, Integer> candidate,
+			final Action changingAction) {
+		for (int keyCode = KeyEvent.VK_A; keyCode <= KeyEvent.VK_Z; keyCode++) {
+			if (isAllowedFor(changingAction, keyCode)
+					&& !isKeyUsedByAnotherAction(candidate, changingAction, keyCode))
+				return keyCode;
+		}
+		return -1;
+	}
+
 	private static boolean isValidSet(final Map<Action, Integer> candidate) {
 		Set<Integer> used = new HashSet<Integer>();
 		for (Action action : Action.values()) {

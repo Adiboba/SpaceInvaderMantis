@@ -18,8 +18,17 @@ public final class CardAdvancedMechanicsTest {
         @Override public double nextDouble() { return 0.0; }
     }
 
+    private static final class NeverProcRandom extends Random {
+        private static final long serialVersionUID = 1L;
+        @Override public double nextDouble() { return 0.9999; }
+    }
+
     private static CardSystem newRunningSystem() {
-        CardSystem system = new CardSystem(new AlwaysProcRandom());
+        return newRunningSystem(new AlwaysProcRandom());
+    }
+
+    private static CardSystem newRunningSystem(Random random) {
+        CardSystem system = new CardSystem(random);
         system.initialize();
         Map<String, Double> stats = new LinkedHashMap<String, Double>();
         stats.put("movementSpeed", Double.valueOf(2.0));
@@ -39,12 +48,21 @@ public final class CardAdvancedMechanicsTest {
     }
 
     private static void testRicochetTargetSelection() {
-        CardSystem system = newRunningSystem();
+        // This random source would always fail the old 10% roll. Ricochet must
+        // now activate without consulting random numbers.
+        CardSystem system = newRunningSystem(new NeverProcRandom());
         CardAPI api = system.api();
         api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        CardTestSupport.close(api.getActiveEffects().getRicochetChance(), 1.0,
+                "one equipped copy guarantees first-bounce activation");
+        CardTestSupport.check(api.getActiveEffects().getRicochetMaxBounces() == 1,
+                "one copy guarantees one bounce");
         api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        CardTestSupport.check(api.getActiveEffects().getRicochetMaxBounces() == 2,
+                "two copies allow two bounces");
         CardAPI.RicochetTracker tracker = api.createRicochetTracker();
-        CardTestSupport.check(tracker != null, "equipped Ricochet proc creates a tracker");
+        CardTestSupport.check(tracker != null,
+                "equipped Ricochet always creates a tracker even when random would fail");
         CardTestSupport.check(tracker.rememberInitialHit("first"), "tracker remembers original collision");
 
         List<CardAPI.CombatTarget> targets = Arrays.asList(
@@ -65,6 +83,22 @@ public final class CardAdvancedMechanicsTest {
                 "Ricochet stops after configured maximum bounces");
         CardTestSupport.check(tracker.getHitTargets().size() == 3,
                 "tracker records original target and both bounce targets");
+
+        // Five owned/equipped copies retain their separate stack entries. The
+        // effect grants four total bounces: the fifth copy is above the cap.
+        api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        api.grantCard(CardCatalog.RICOCHET_ROUNDS);
+        CardTestSupport.check(api.getActiveEffects().getRicochetMaxBounces() == 4,
+                "four or more copies cap at four bounces");
+        CardAPI.RicochetTracker capped = api.createRicochetTracker();
+        CardTestSupport.check(capped != null && capped.rememberInitialHit("cap-first"),
+                "five-copy tracker remembers its first target");
+        CardTestSupport.check(capped.recordBounce("cap-second"), "first additional bounce is allowed");
+        CardTestSupport.check(capped.recordBounce("cap-third"), "second additional bounce is allowed");
+        CardTestSupport.check(capped.recordBounce("cap-fourth"), "third additional bounce is allowed");
+        CardTestSupport.check(capped.recordBounce("cap-fifth"), "fourth additional bounce is allowed");
+        CardTestSupport.check(!capped.recordBounce("cap-sixth"), "fifth bounce is blocked by the four-bounce cap");
         system.endRun();
 
         CardSystem inactive = newRunningSystem();

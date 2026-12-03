@@ -4,6 +4,7 @@ import cardsystem.CardAPI;
 import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
 import java.util.Arrays;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Random;
@@ -34,12 +35,15 @@ public final class CardEffectTest {
         CardTestSupport.close(api.getEffectiveAttributes().get("firingRate").doubleValue(), 1.5,
                 "unmodified ship base attributes remain available in the unified view");
         int rapidSlot = api.getLoadoutSlots().indexOf(CardCatalog.RAPID_FIRE_CIRCUIT);
-        CardTestSupport.check(api.unequip(rapidSlot), "Rapid Fire can be unequipped");
-        CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.0,
-                "unequipped Rapid Fire has no effect");
-        CardTestSupport.close(api.getEffectiveAttributes().get("card.fireRateMultiplier").doubleValue(), 1.0,
-                "CardManager invalidates and refreshes attributes after unequipping");
-        CardTestSupport.check(api.equip(CardCatalog.RAPID_FIRE_CIRCUIT, rapidSlot), "Rapid Fire can be re-equipped");
+        CardTestSupport.check(api.unequip(rapidSlot), "one Rapid Fire copy can be unequipped");
+        CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.24,
+                "two remaining equipped Rapid Fire copies retain two stacks of effects");
+        CardTestSupport.check(api.getCard(CardCatalog.RAPID_FIRE_CIRCUIT).getEquippedStacks() == 2,
+                "unequipping one copy updates equipped copy count");
+        CardTestSupport.check(api.equip(CardCatalog.RAPID_FIRE_CIRCUIT, rapidSlot),
+                "an unequipped Rapid Fire copy can be re-equipped in its freed slot");
+        CardTestSupport.close(api.getActiveEffects().getFireRateMultiplier(), 1.36,
+                "re-equipping the third copy restores its additional effect");
 
         api.grantCard(CardCatalog.HEAVY_ROUNDS);
         CardTestSupport.close(api.getActiveEffects().getProjectileSizeMultiplier(), 1.30,
@@ -57,14 +61,23 @@ public final class CardEffectTest {
         CardTestSupport.close(api.getActiveEffects().getScoreMultiplier(), 1.05,
                 "Score Matrix modifies score");
 
+        // Free three previously verified cards so the two Ricochet copies
+        // and the following Laser card can each occupy a real loadout slot.
+        String[] freeForRicochet = { CardCatalog.HEAVY_ROUNDS,
+                CardCatalog.VELOCITY_ROUNDS, CardCatalog.SCORE_MATRIX };
+        for (String id : freeForRicochet) {
+            int slot = api.getLoadoutSlots().indexOf(id);
+            if (slot >= 0) api.unequip(slot);
+        }
+
         api.grantCard(CardCatalog.RICOCHET_ROUNDS);
         api.grantCard(CardCatalog.RICOCHET_ROUNDS);
-        CardTestSupport.close(api.getActiveEffects().getRicochetChance(), 0.20,
-                "two Ricochet stacks grant 20 percent chance");
+        CardTestSupport.close(api.getActiveEffects().getRicochetChance(), 1.0,
+                "any equipped Ricochet copy guarantees activation");
         CardTestSupport.check(api.getActiveEffects().getRicochetMaxBounces() == 2,
                 "two Ricochet stacks allow two bounces");
         CardAPI.RicochetTracker tracker = api.createRicochetTracker();
-        CardTestSupport.check(tracker != null, "successful ricochet chance creates a projectile tracker");
+        CardTestSupport.check(tracker != null, "equipped Ricochet always creates a projectile tracker");
         CardTestSupport.check(tracker.rememberInitialHit("enemy-a"), "original collision target is remembered");
         CardTestSupport.check(!tracker.recordBounce("enemy-a"), "a projectile cannot bounce back to its first target");
         CardTestSupport.check(tracker.recordBounce("enemy-b"), "first unique bounce target is accepted");
@@ -109,6 +122,16 @@ public final class CardEffectTest {
         CardTestSupport.check(ally != null, "successful Necromancy proc returns ally event");
         CardTestSupport.check(ally.getEnemyTypeId().equals("weaver"), "ally event preserves enemy archetype id");
         CardTestSupport.check(ally.getDurationMillis() == 8000L, "temporary ally duration is eight seconds");
+
+        // The upcoming Luck, Griffin and Doom checks need three free slots.
+        // Their preceding effect checks are complete, so unequip those copies.
+        for (String id : new String[] { CardCatalog.LIFESTEAL,
+                CardCatalog.TRIPLE_SPACE_SHOT, CardCatalog.NECROMANCY }) {
+            List<String> slots = api.getLoadoutSlots();
+            for (int i = slots.size() - 1; i >= 0; i--) {
+                if (id.equals(slots.get(i))) api.unequip(i);
+            }
+        }
 
         api.grantCard(CardCatalog.LUCK_BLESSINGS);
         api.grantCard(CardCatalog.LUCK_BLESSINGS);

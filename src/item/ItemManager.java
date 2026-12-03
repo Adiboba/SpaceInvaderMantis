@@ -59,6 +59,10 @@ public final class ItemManager {
         this.effects = ItemAPI.required(effects, "effects");
     }
 
+    void setCardDurationMultipliers(double shieldMultiplier, double freezeMultiplier) {
+        effects.setCardDurationMultipliers(shieldMultiplier, freezeMultiplier);
+    }
+
     ItemInfo getItemInfo(String id) { return definitions.find(ItemAPI.text(id, "itemId")); }
     List<ItemInfo> getItemInfos() { return ItemAPI.frozen(definitions.all(), false); }
 

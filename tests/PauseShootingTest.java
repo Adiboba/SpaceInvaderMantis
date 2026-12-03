@@ -176,7 +176,7 @@ public final class PauseShootingTest {
         keys[KeyEvent.VK_SPACE] = false;
         check((Boolean) handlePause.invoke(screen), "Menu selection release registered");
         Class<?> optionType = Class.forName("screen.GameScreen$PauseOption");
-        field(GameScreen.class, "pauseSelection").set(screen, optionType.getEnumConstants()[2]);
+        field(GameScreen.class, "pauseSelection").set(screen, field(optionType, "QUIT").get(null));
         keys[KeyEvent.VK_SPACE] = true;
         setTime(selection, 0);
         check((Boolean) handlePause.invoke(screen), "Quit selection keeps game paused");

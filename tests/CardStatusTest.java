@@ -5,7 +5,6 @@ import cardsystem.CardCatalog;
 import cardsystem.CardSystem;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.io.File;
 import java.util.Random;
 
 public final class CardStatusTest {
@@ -30,10 +29,10 @@ public final class CardStatusTest {
 
         BufferedImage canvas = new BufferedImage(540, 720, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = canvas.createGraphics();
-        CardAPI.RewardOffer offer = system.onLevelCompleted(3);
-        CardTestSupport.check(offer != null && offer.size() == 2, "reward offer can be rendered");
+        CardAPI.RewardOffer offer = system.onLevelCompleted(2);
+        CardTestSupport.check(offer != null && offer.size() == 3, "reward offer can be rendered");
         cardsystem.CardUI ui = new cardsystem.CardUI();
-        ui.loadAssets(new File("."));
+        ui.loadAssets();
         int artworkLoaded = 0;
         for (CardAPI.CardInfo card : api.getLibrary()) {
             if (ui.hasArtwork(card.getId())) artworkLoaded++;
@@ -42,7 +41,7 @@ public final class CardStatusTest {
         CardTestSupport.check(ui.getCachedArtworkCount() == 14, "all card artwork is cached after first lookup");
         java.util.List<java.awt.Rectangle> bounds = ui.drawRewardScreen(graphics, offer,
                 0, 0, 540, 720, 0);
-        CardTestSupport.check(bounds.size() == 2, "reward UI creates two card hitboxes");
+        CardTestSupport.check(bounds.size() == 3, "reward UI creates three card hitboxes");
         java.awt.Rectangle first = bounds.get(0);
         CardTestSupport.check(ui.findHoveredChoice(first.x + first.width / 2,
                 first.y + first.height / 2, offer.size(), 0, 0, 540, 720) == 0,

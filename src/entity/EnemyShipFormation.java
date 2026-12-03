@@ -506,6 +506,11 @@ public class EnemyShipFormation implements Iterable<EnemyShip> {
 	 *            Bullets set to add the bullet being shot.
 	 */
 	public final void shoot(final Set<Bullet> bullets) {
+		// The final enemy may be destroyed between formation updates.
+		// In that case there are no valid shooters, so skip this frame.
+		if (this.shooters == null || this.shooters.isEmpty())
+			return;
+
 		// For now, only ships in the bottom row are able to shoot.
 		int index = (int) (Math.random() * this.shooters.size());
 		EnemyShip shooter = this.shooters.get(index);

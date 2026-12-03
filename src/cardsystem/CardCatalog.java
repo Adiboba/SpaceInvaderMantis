@@ -68,9 +68,9 @@ public final class CardCatalog {
                 EffectType.LUCK, 1.0, 5, true, 0));
 
         add(cards, card(RICOCHET_ROUNDS, "Ricochet Rounds",
-                "Projectiles can bounce toward a nearby enemy, including diagonal targets.",
-                "+10% ricochet chance and +1 bounce per stack", Rarity.EPIC,
-                EffectType.RICOCHET, 0.10, 5, true, 0));
+                "Projectiles always bounce toward a nearby enemy after the first hit.",
+                "Guaranteed first bounce; +1 bounce per equipped copy (max 4)", Rarity.EPIC,
+                EffectType.RICOCHET, 1.0, 5, true, 0));
         add(cards, card(LASER_CONVERSION, "Laser Conversion",
                 "Hold the fire control to charge and release a piercing laser beam.",
                 "3-second charge; extra stacks shorten charge time", Rarity.EPIC,
