@@ -4,7 +4,7 @@ import engine.GameSettings;
 import engine.KeyBindings;
 import engine.PlayerZone;
 
-/** Standalone checks for SCRUM-92: the 20-level campaign. */
+/** Standalone checks for SCRUM-92: the campaign (25 levels with the level 25 boss). */
 public final class CampaignTest {
 	private static int checks;
 
@@ -14,9 +14,9 @@ public final class CampaignTest {
 	}
 
 	public static void main(String[] args) {
-		// 1. The campaign has 20 levels (all level settings are valid,
+		// 1. The campaign has 25 levels (all level settings are valid,
 		// otherwise loading Core would already have thrown).
-		check(Core.getNumLevels() == 20, "campaign must have 20 levels");
+		check(Core.getNumLevels() == 25, "campaign must have 25 levels");
 
 		// 2. Up/down movement is off by default and opt-in per level.
 		check(!new GameSettings(5, 2, 60, 2000).isVerticalMovement(),

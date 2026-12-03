@@ -33,9 +33,9 @@ public final class CardSystemTest {
         CardTestSupport.close(fastAttack.getBaseStats().get("firingRate"), 1000.0 / 375.0, "Fast Attack base firing rate matches current ShipType");
         CardTestSupport.close(bigBullet.getBaseStats().get("firingRate"), 1.0, "Big Bullet base firing rate matches current ShipType");
         List<Integer> bossLevels = CardIntegration.getCampaignBossLevels();
-        CardTestSupport.check(bossLevels.size() == 4 && bossLevels.get(0).intValue() == 5
+        CardTestSupport.check(bossLevels.size() == 5 && bossLevels.get(0).intValue() == 5
                 && bossLevels.get(1).intValue() == 10 && bossLevels.get(2).intValue() == 15
-                && bossLevels.get(3).intValue() == 20, "campaign boss-level snapshot matches LevelTable");
+                && bossLevels.get(3).intValue() == 20 && bossLevels.get(4).intValue() == 25, "campaign boss-level snapshot matches LevelTable");
         CardTestSupport.check(bossLevels == CardIntegration.getCampaignBossLevels(), "campaign boss levels are exposed as a stable immutable list");
 
         Map<String, Double> stats = new LinkedHashMap<String, Double>();
