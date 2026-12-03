@@ -58,7 +58,8 @@ public final class CountdownSkipTest {
         for (int i = 0; i < count; i++) update.invoke(screen);
     }
 
-    public static void main(String[] args) throws Exception {
+    @org.junit.jupiter.api.Test
+    void runExistingChecks() throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         SoundManager.getInstance().setMuted(true);
         engine.Frame frame = new engine.Frame(448, 520);
@@ -147,6 +148,5 @@ public final class CountdownSkipTest {
             frame.dispose();
         }
         System.out.println("CountdownSkipTest: " + checks + " checks passed");
-        System.exit(0);
     }
 }

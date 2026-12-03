@@ -44,7 +44,8 @@ public final class TwoHitEnemyTest {
         call(screen, "manageCollisions");
     }
 
-    public static void main(String[] args) throws Exception {
+    @org.junit.jupiter.api.Test
+    void runExistingChecks() throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         for (int level = 1; level <= 10; level++) {
             GameSettings settings = LevelTable.all().get(level - 1);
