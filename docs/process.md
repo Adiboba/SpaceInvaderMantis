@@ -16,7 +16,7 @@ changes them at the Dec 4 sprint review.
 | Risks | Risk register: epic SCRUM-106, risks SCRUM-107 to 113. Each risk has an owner, likelihood, impact, warning sign, response and contingency. | Jira |
 | Git | One branch per ticket (`mantis/SCRUM-<n>-name`), a PR for every change, no direct pushes to `main`. | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Review | PR template, P1–P5 comment tags, owners review changes to shared files. | `.github/pull_request_template.md` |
-| CI | Every PR is compiled and the game is started on a virtual display. Running all tests and the JUnit tests is being added in SCRUM-124. | `.github/workflows/ci.yml` |
+| CI | Every PR is compiled, the game is started on a virtual display, and the test suites listed in `scripts/test.sh` run in the `test` job (JUnit 5 and the older test programs, since SCRUM-124 on Dec 4). | `.github/workflows/ci.yml` |
 | Quality | Code metrics (CC and CK) compared with the week-9 version. | [process/metrics](process/metrics/README.md) |
 
 ## 2. Sprint log
@@ -53,7 +53,7 @@ We didn't write retro notes during the sprints. These were put together on Dec 3
 |---|---|---|---|
 | 1 | Font, window size and shop restructure shipped. Optimization stories SCRUM-18 and 19 were finished. | One person owned three tickets that each blocked the next, so one delay held up all three. The sprint was closed a week late. | In Sprint 2, two bugs went to other members so the work was spread out. |
 | 2 | The bug batch SCRUM-21 to 25 was fixed. | Sound tickets were moved to Done while their code was still on unmerged branches, so the board said work was finished that wasn't on `main`. Only 33% of points were done. | Logged as risk SCRUM-107. Proposed rule: Done means merged into `main` (section 6). |
-| 3 | Our biggest sprint: gacha, card system, 20-level campaign and new bosses, 80% of points. After the professor's feedback we added the risk register, the schedule labels and the WBS Gantt baseline. | No sprint goal. 40 of the sprint's 49 commits landed in two days. Tests still weren't run in CI. Tickets were deleted instead of closed. | SCRUM-124 puts the tests in CI. SCRUM-125 (this file) records the process and metrics. From now on we close tickets instead of deleting them. |
+| 3 | Our biggest sprint: gacha, card system, 20-level campaign and new bosses, 80% of points. After the professor's feedback we added the risk register, the schedule labels and the WBS Gantt baseline. | No sprint goal. 40 of the sprint's 49 commits landed in two days. Tests still weren't run in CI. Tickets were deleted instead of closed. | SCRUM-124 put the tests in CI (merged Dec 4). SCRUM-125 (this file) records the process and metrics. From now on we close tickets instead of deleting them. |
 
 ## 3. What we changed after the professor's feedback
 
@@ -63,7 +63,7 @@ The professor's feedback in early December had three points: our Jira had no bas
 |---|---|---|
 | No baseline | Wrote the team guide for WBS Gantt-Chart baselines, dependencies and ticket templates (SCRUM-114). Gave the tickets plan dates and saved a baseline in WBS Gantt-Chart on Dec 1. Sprint 1 and 2 tickets were baselined with their original sprint dates, so their baseline is the plan as we rebuilt it on Dec 1, not a snapshot taken at the time. The gap between the plan and baseline bars shows each slip. For example, the font change (SCRUM-15) has a baseline ending Nov 20 and a plan ending Nov 26. | Done for 84 of 96 tickets: 75 on Dec 1, and the 9 created on Dec 3 (SCRUM-117 to 125) the same day. Not baselined: the risk items and SCRUM-114 (no schedule), and 3 backlog stories (SCRUM-64 to 66). |
 | GitHub and Slack | Set up a team Slack workspace and added the GitHub app on Dec 4. Subscribing our channel to the sprint repo needs Hessa to approve the app on her account, because she owns the repo (risk SCRUM-113). GitHub for Jira is not connected either: it needs a Jira admin and Hessa. | Slack workspace and GitHub app set up on Dec 4. Repo subscription waiting for Hessa's approval. GitHub for Jira not connected. |
-| Workload | Added the risk register (SCRUM-109 covers workload), the schedule labels and the workload table below. The CI risk (SCRUM-108) is now owned by Syafiq, who is adding the tests to CI in SCRUM-124. | Ongoing |
+| Workload | Added the risk register (SCRUM-109 covers workload), the schedule labels and the workload table below. The CI risk (SCRUM-108) is now owned by Syafiq, who added the tests to CI in SCRUM-124 (merged Dec 4). | Ongoing |
 
 ## 4. Workload, Nov 3 – Dec 3
 
@@ -91,9 +91,9 @@ A ticket's assignee is also not always the person who wrote its code. Use the ta
 
 ## 5. Testing and quality
 
-- **Test programs:** 27 programs in `tests/`, about 3,500 checks. 26 pass and 1 is out of date: EffectIntegrationTest, written by team A1 for the week-9 screens.
-- **CI:** CI does not run them yet. That is how EffectIntegrationTest stayed broken for weeks without anyone noticing (risk SCRUM-108). SCRUM-124 adds a CI job that runs every test, plus the first JUnit tests (Lab 12) for the gacha and gear code.
-- **Code metrics** ([process/metrics](process/metrics/README.md)):
+- **Tests:** 28 test suites in `tests/` on Dec 4. 10 card and gear suites were converted to JUnit 5 (Lab 12) in SCRUM-124, and the rest are still older test programs with a `main()` method. The 27 that CI runs all pass on `main`. WardenTest, added in PR #40, still has to be added to the list in `scripts/test.sh`.
+- **CI:** Since Dec 4 (SCRUM-124, PR #41), the `test` job runs the listed suites on every PR. Before that, CI only compiled and started the game. That is how EffectIntegrationTest, written by team A1 for the week-9 screens, stayed broken for weeks without anyone noticing (risk SCRUM-108). SCRUM-124 fixed it.
+- **Code metrics** ([process/metrics](process/metrics/README.md)), measured on `main` at `c059891` (Dec 3):
   - The game grew by 60% since week 9, but the average method complexity stayed the same (CC 2.85 → 2.89).
   - Our new packages are simpler and less coupled than the code we inherited.
   - The problem is `GameScreen`: all 9 of us changed it in 20 PRs, and its WMC went from 206 to 445.
