@@ -16,8 +16,7 @@ public final class BossFightTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() throws Exception {
+	public static void main(String[] args) throws Exception {
 		Bullet shot = new Bullet(0, 0, -6);
 
 		// 1. Every boss level has an intro card; Eclipse Prime has 2 phases.

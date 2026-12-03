@@ -238,8 +238,7 @@ public final class FixEpicRegressionTest {
                 "A new game after game over begins without a bonus ship");
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         SoundManager.getInstance().setMuted(true);
         testScoreAndPurchases();

@@ -195,8 +195,7 @@ public final class PauseShootingTest {
         Arrays.fill(keys, false);
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         SoundManager.getInstance().setMuted(true);
         checkShipRates();

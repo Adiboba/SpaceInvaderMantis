@@ -9,8 +9,7 @@ public final class BossIntroTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() {
+	public static void main(String[] args) {
 		// 1. Both current boss levels have a card.
 		BossIntro mid = BossIntro.forLevel(5);
 		BossIntro last = BossIntro.forLevel(10);

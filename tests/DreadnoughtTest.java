@@ -87,8 +87,7 @@ public final class DreadnoughtTest {
 		return (Integer) call(boss, "lensY");
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() throws Exception {
+	public static void main(final String[] args) throws Exception {
 		// 1. Level 25 is a two-phase boss level at the end of the campaign.
 		check(Core.getNumLevels() == 25, "the campaign ends on level 25");
 		BossIntro card = BossIntro.forLevel(25);

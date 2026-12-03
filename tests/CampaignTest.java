@@ -13,8 +13,7 @@ public final class CampaignTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() {
+	public static void main(String[] args) {
 		// 1. The campaign has 25 levels (all level settings are valid,
 		// otherwise loading Core would already have thrown).
 		check(Core.getNumLevels() == 25, "campaign must have 25 levels");

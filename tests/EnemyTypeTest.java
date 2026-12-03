@@ -17,8 +17,7 @@ public final class EnemyTypeTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() throws Exception {
+	public static void main(String[] args) throws Exception {
 		// 1. A Weaver bullet zigzags, stays near its column and still falls.
 		Bullet zig = new Bullet(100, 0, 4);
 		zig.setZigzag(12, 2);

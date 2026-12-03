@@ -40,8 +40,7 @@ public final class GachaTest {
         return (GearSystem) m.invoke(null, balance, spend, seed);
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         costsAndFailures();
         ratesOverManyPulls();
         pityAlwaysLands();

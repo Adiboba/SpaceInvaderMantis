@@ -39,8 +39,7 @@ public final class AutoPauseTest {
         return screen;
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         SoundManager.getInstance().setMuted(true);
         InputManager input = Core.getInputManager();
@@ -90,5 +89,6 @@ public final class AutoPauseTest {
 
         Arrays.fill(keys, false);
         System.out.println("AutoPauseTest: " + checks + " checks passed");
+        System.exit(0);
     }
 }

@@ -9,8 +9,7 @@ public final class StatusEffectTest {
 		if (!condition) throw new AssertionError(message);
 	}
 
-	@org.junit.jupiter.api.Test
-	void runExistingChecks() {
+	public static void main(String[] args) {
 		StatusEffect status = new StatusEffect();
 
 		// Not frozen: the boss acts every frame.

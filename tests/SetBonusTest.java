@@ -24,8 +24,7 @@ public final class SetBonusTest {
         if (!condition) throw new AssertionError(message);
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         activeSet();
         dash();
         chant();

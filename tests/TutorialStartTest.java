@@ -50,8 +50,7 @@ public final class TutorialStartTest {
         return screen;
     }
 
-    @org.junit.jupiter.api.Test
-    void runExistingChecks() throws Exception {
+    public static void main(String[] args) throws Exception {
         Core.getLogger().setUseParentHandlers(false);
         engine.Frame frame = new engine.Frame(540, 720);
         Core.getDrawManager().setFrame(frame);
@@ -102,5 +101,6 @@ public final class TutorialStartTest {
             frame.dispose();
         }
         System.out.println("TutorialStartTest: " + checks + " checks passed");
+        System.exit(0);
     }
 }
