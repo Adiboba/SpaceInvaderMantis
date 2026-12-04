@@ -309,7 +309,7 @@ public class AchievementsScreen extends Screen {
 					icon, TROPHY_X, positionY, trophyColor);
 		} else if (icon == DrawManager.SpriteType.CloverOutline) {
 			this.drawManager.drawCloverSprite(TROPHY_X, positionY, trophyColor,
-					achievement.isUnlocked());
+					achievement.getFillColor(), achievement.isUnlocked());
 		} else {
 			this.drawManager.drawSprite(
 					icon, TROPHY_X, positionY, trophyColor);

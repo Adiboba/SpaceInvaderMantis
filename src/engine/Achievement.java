@@ -33,6 +33,8 @@ public class Achievement {
 	private SpriteType spriteType;
 	/** Colour of the icon once unlocked. */
 	private Color iconColor;
+	/** Second icon colour, the inside of a gear-set clover; null means green. */
+	private Color fillColor;
 	/** Whether the achievement is unlocked. */
 	private boolean unlocked;
 
@@ -130,6 +132,22 @@ public class Achievement {
 	/** @return Colour of the icon once unlocked. */
 	public final Color getIconColor() {
 		return this.iconColor;
+	}
+
+	/** @return Second icon colour, or null for the default green. */
+	public final Color getFillColor() {
+		return this.fillColor;
+	}
+
+	/**
+	 * Sets the second icon colour, the inside of a gear-set clover.
+	 *
+	 * @param color Colour shown once unlocked.
+	 * @return This achievement, so the call can be chained.
+	 */
+	public final Achievement withFillColor(final Color color) {
+		this.fillColor = color;
+		return this;
 	}
 
 	/** @return Whether this achievement is unlocked. */
