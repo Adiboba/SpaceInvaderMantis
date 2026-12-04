@@ -184,6 +184,10 @@ public final class DrawManager {
         Looter,
         /** Item used achievement icon. */
 		ItemCol,
+		/** 15x15 clover silhouette; tinted gold or red for gear-set achievements. */
+		CloverOutline,
+		/** 15x15 inset clover pixels, drawn green over CloverOutline. */
+		CloverFill,
 
 		/** Item icons, 12x12, drawn in the item's colour. */
 		ItemLife,
@@ -203,10 +207,7 @@ public final class DrawManager {
         /*Title screen sprites. */
         Title,
         TAlien,
-        /** 10x10 clover silhouette; tinted gold or red for gear-set achievements. */
-        CloverOutline,
-        /** 10x10 inset clover pixels, drawn green over CloverOutline. */
-        CloverFill
+
 	};
 
 	/**
@@ -291,8 +292,8 @@ public final class DrawManager {
 			spriteMap.put(SpriteType.EnemyShipE1, new boolean[12][8]);
 			spriteMap.put(SpriteType.EnemyShipE2, new boolean[12][8]);
 			// Gear-set achievement clovers: keep in sync with the final bits in res/graphics.
-			spriteMap.put(SpriteType.CloverOutline, new boolean[10][10]);
-			spriteMap.put(SpriteType.CloverFill, new boolean[10][10]);
+			spriteMap.put(SpriteType.CloverOutline, new boolean[15][15]);
+			spriteMap.put(SpriteType.CloverFill, new boolean[15][15]);
 
 			fileManager.loadSprite(spriteMap);
 			logger.info("Finished loading the sprites.");
@@ -504,19 +505,22 @@ public final class DrawManager {
 	}
 
 	/**
-	 * Draws a two-colour 10x10 gear-set clover. The resource masks remain
+	 * Draws a two-colour 15x15 gear-set clover. The resource masks remain
 	 * monochrome, matching the existing res/graphics tinting system.
 	 *
 	 * @param positionX Left edge.
 	 * @param positionY Top edge.
-	 * @param outlineColor Gold for The Honored One or red for SRD.
-	 * @param unlocked Whether to show the green clover fill.
+	 * @param outlineColor White for The Honored One or red for SRD.
+	 * @param fillColor Inside colour once unlocked, or null for green.
+	 * @param unlocked Whether to show the fill colour instead of grey.
 	 */
 	public void drawCloverSprite(final int positionX, final int positionY,
-			final Color outlineColor, final boolean unlocked) {
+			final Color outlineColor, final Color fillColor,
+			final boolean unlocked) {
 		drawSprite(SpriteType.CloverOutline, positionX, positionY, outlineColor);
+		Color inside = fillColor != null ? fillColor : new Color(38, 190, 68);
 		drawSprite(SpriteType.CloverFill, positionX, positionY,
-				unlocked ? new Color(38, 190, 68) : Color.DARK_GRAY);
+				unlocked ? inside : Color.DARK_GRAY);
 	}
 	/**
 	 * Draws regular text at an exact position, left aligned.
@@ -1618,8 +1622,8 @@ public final class DrawManager {
 					boxY + (boxHeight - 23) / 2,
 					Color.WHITE);
 		} else if (achievement.getSpriteType() == SpriteType.CloverOutline) {
-			drawCloverSprite(boxX + 8, boxY + 20,
-					achievement.getIconColor(), true);
+			drawCloverSprite(boxX + 8, boxY + 20, achievement.getIconColor(),
+					achievement.getFillColor(), true);
 		} else {
 			drawSprite(
 					achievement.getSpriteType(),
@@ -1647,7 +1651,8 @@ public final class DrawManager {
 		Color iconColor = achievement.isUnlocked()
 				? achievement.getIconColor() : Color.DARK_GRAY;
 		if (achievement.getSpriteType() == SpriteType.CloverOutline) {
-			drawCloverSprite(iconX, nameY - 20, iconColor, achievement.isUnlocked());
+			drawCloverSprite(iconX, nameY - 20, iconColor,
+					achievement.getFillColor(), achievement.isUnlocked());
 		} else {
 			drawSprite(achievement.getSpriteType(), iconX, nameY - 20, iconColor);
 		}

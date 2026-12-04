@@ -334,19 +334,19 @@ public class AchievementManager {
 		addTierAchievement(new Achievement("honor_initiate", "Honored Initiate",
 				"Complete The Honored One set with all 3 pieces at Epic rarity or higher.", 3,
 				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("honor_initiate"),
-				Requirement.GEAR_COLLECTION, new Color(245, 190, 45)));
+				Requirement.GEAR_COLLECTION, new Color(245, 245, 245)).withFillColor(new Color(52, 120, 246)));
 		addTierAchievement(new Achievement("true_honor", "True Honor",
 				"Complete The Honored One set with all 3 pieces at Legendary rarity.", 3,
 				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("true_honor"),
-				Requirement.GEAR_COLLECTION, new Color(245, 190, 45)));
+				Requirement.GEAR_COLLECTION, new Color(245, 245, 245)).withFillColor(new Color(52, 120, 246)));
 		addTierAchievement(new Achievement("devil_initiate", "Devil Initiate",
 				"Complete Seventh Ring Devil set with all 3 pieces at Epic rarity or higher.", 3,
 				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("devil_initiate"),
-				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)));
+				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)).withFillColor(Color.BLACK));
 		addTierAchievement(new Achievement("true_devil", "True Devil",
 				"Complete Seventh Ring Devil set with all 3 pieces at Legendary rarity.", 3,
 				SpriteType.CloverOutline, this.playerProfile.isAchievementUnlocked("true_devil"),
-				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)));
+				Requirement.GEAR_COLLECTION, new Color(214, 42, 55)).withFillColor(Color.BLACK));
 	}
 
 
