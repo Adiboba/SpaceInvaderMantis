@@ -127,6 +127,7 @@ LEGACY_TESTS=(
   FinalBossAttackTest
   FixEpicRegressionTest
   GachaTest
+  HiveWardenTest
   PauseShootingTest
   SetBonusTest
   StageBackgroundTest
