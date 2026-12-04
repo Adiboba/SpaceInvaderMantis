@@ -91,8 +91,8 @@ A ticket's assignee is also not always the person who wrote its code. Use the ta
 
 ## 5. Testing and quality
 
-- **Tests:** 28 test suites in `tests/` on Dec 4. 10 card and gear suites were converted to JUnit 5 (Lab 12) in SCRUM-124, and the rest are still older test programs with a `main()` method. The 27 that CI runs all pass on `main`. WardenTest, added in PR #40, still has to be added to the list in `scripts/test.sh`.
-- **CI:** Since Dec 4 (SCRUM-124, PR #41), the `test` job runs the listed suites on every PR. Before that, CI only compiled and started the game. That is how EffectIntegrationTest, written by team A1 for the week-9 screens, stayed broken for weeks without anyone noticing (risk SCRUM-108). SCRUM-124 fixed it.
+- **Tests:** 32 test suites in `tests/` on Dec 4, all run by CI and all passing on `main`. 10 card and gear suites were converted to JUnit 5 (Lab 12) in SCRUM-124; the rest are older test programs with a `main()` method. The new boss and background tests (WardenTest, EclipseTest, HiveWardenTest, EclipsePrimeTest, StageBackgroundTest) were added to the CI list in the same PRs as the features (#38, #42–#44).
+- **CI:** Since Dec 4 (SCRUM-124, PR #41), the `test` job runs all 32 suites on every PR. Before that, CI only compiled and started the game. That is how EffectIntegrationTest, written by team A1 for the week-9 screens, stayed broken for weeks without anyone noticing (risk SCRUM-108). SCRUM-124 fixed it.
 - **Code metrics** ([process/metrics](process/metrics/README.md)), measured on `main` at `c059891` (Dec 3):
   - The game grew by 60% since week 9, but the average method complexity stayed the same (CC 2.85 → 2.89).
   - Our new packages are simpler and less coupled than the code we inherited.
