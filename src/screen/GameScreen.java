@@ -712,7 +712,7 @@ public class GameScreen extends Screen {
 							moveLeft, moveRight, moveUp, moveDown));
 				if (this.playerZone != null) // Up/down on levels 11-20 (SCRUM-92)
 					this.ship.setPositionY(this.playerZone.move(
-							this.ship.getPositionY(), this.ship.getSpeed(),
+							this.ship.getPositionY(), this.ship.nextVerticalStep(),
 							inputManager.isKeyDown(this.keyBindings
 									.getKey(KeyBindings.Action.MOVE_UP)),
 							inputManager.isKeyDown(this.keyBindings

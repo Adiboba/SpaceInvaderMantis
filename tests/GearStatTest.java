@@ -79,6 +79,17 @@ public final class GearStatTest {
     }
 
     @Test
+    @DisplayName("Boundary: a +5% speed bonus counts for up/down moves too")
+    void decimalSpeedVertical() {
+        Ship geared = new Ship(100, 600, Ship.ShipType.STANDARD);
+        geared.setGearBonuses(0.05, 0, 0, 0);
+        int moved = 0;
+        for (int i = 0; i < 20; i++)
+            moved += geared.nextVerticalStep();
+        assertEquals(42, moved, "speed 2.1 for 20 frames");
+    }
+
+    @Test
     @DisplayName("Each bullet-speed rarity adds one pixel a frame")
     void bulletSpeedSteps() {
         int[] expected = { -7, -8, -9 };

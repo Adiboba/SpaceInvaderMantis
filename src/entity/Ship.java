@@ -132,6 +132,8 @@ public class Ship extends Entity {
 	private double gearProjectileSpeedMultiplier = 1.0;
 	/** Part of a pixel left over from the last move, so decimal speeds add up (SCRUM-81). */
 	private double moveCarry = 0.0;
+	/** Same, for up/down moves on levels 11-20. */
+	private double verticalCarry = 0.0;
 	/** Multiplicative projectile speed bonus from equipped cards. */
 	private double cardProjectileSpeedMultiplier = 1.0;
 	/** Additive Griffin Blessing bonuses to the selected ship's base stats. */
@@ -206,6 +208,19 @@ public class Ship extends Entity {
 		this.moveCarry += getExactSpeed();
 		int step = (int) this.moveCarry;
 		this.moveCarry -= step;
+		return step;
+	}
+
+	/**
+	 * Whole pixels for this frame's up/down move, with its own leftover
+	 * fraction, so gear speed bonuses count vertically too.
+	 *
+	 * @return Pixels to move up or down this frame.
+	 */
+	public final int nextVerticalStep() {
+		this.verticalCarry += getExactSpeed();
+		int step = (int) this.verticalCarry;
+		this.verticalCarry -= step;
 		return step;
 	}
 
