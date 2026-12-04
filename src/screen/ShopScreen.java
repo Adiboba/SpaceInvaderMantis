@@ -146,6 +146,8 @@ public class ShopScreen extends Screen {
 	private boolean[] keysWereDown;
 	/** Mouse state last frame, so a held button clicks once. */
 	private boolean mouseWasDown;
+    private final TitleScreen.KeyRepeat upRepeat = new TitleScreen.KeyRepeat();
+    private final TitleScreen.KeyRepeat downRepeat = new TitleScreen.KeyRepeat();
 	/** Stars behind the shop, same as the main menu. */
 	private final Starfield starfield;
 
@@ -215,6 +217,10 @@ public class ShopScreen extends Screen {
 
 	/** Reacts to key presses. */
 	private void handleKeys() {
+        boolean up = this.upRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_UP)
+                || this.inputManager.isKeyDown(KeyEvent.VK_W));
+        boolean down = this.downRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_DOWN)
+                || this.inputManager.isKeyDown(KeyEvent.VK_S));
 		if (pressed(KeyEvent.VK_ESCAPE)) {
 			this.isRunning = false;
 		} else if (pressed(KeyEvent.VK_LEFT) || pressed(KeyEvent.VK_A)) {
@@ -223,9 +229,9 @@ public class ShopScreen extends Screen {
 		} else if (pressed(KeyEvent.VK_RIGHT) || pressed(KeyEvent.VK_D)) {
 			showTab(Tab.values()[(this.tab.ordinal() + 1)
 					% Tab.values().length]);
-		} else if (pressed(KeyEvent.VK_UP) || pressed(KeyEvent.VK_W)) {
+        } else if (up) {
 			select(this.selected - 1);
-		} else if (pressed(KeyEvent.VK_DOWN) || pressed(KeyEvent.VK_S)) {
+		} else if (down) {
 			select(this.selected + 1);
 		} else if (pressed(KeyEvent.VK_SPACE) || pressed(KeyEvent.VK_ENTER)) {
 			buySelected(null);

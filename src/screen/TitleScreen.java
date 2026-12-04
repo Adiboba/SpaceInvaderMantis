@@ -43,7 +43,47 @@ public class TitleScreen extends Screen {
 	private boolean confirmWasDown;
     /** Whether the next cursor move by key should make a sound. */
     private boolean moveSoundReady = true;
+    /** Hold-to-repeat state for up and down. */
+    private final KeyRepeat upRepeat = new KeyRepeat();
+    private final KeyRepeat downRepeat = new KeyRepeat();
 
+    /** Turns a held key into steps that get faster. Used by all menus. */
+    static final class KeyRepeat {
+        private static final int FIRST_DELAY = 300;
+        private static final int START_INTERVAL = 150;
+        private static final int MIN_INTERVAL = 50;
+        private static final int SPEED_UP = 20;
+        /** A longer gap between calls means the menu wasn't watching the key. */
+        private static final int MAX_GAP = 100;
+
+        private boolean held;
+        private long lastCall;
+        private long nextStep;
+        private int interval;
+
+        /** Call every frame. Returns true when the cursor should move. */
+        boolean step(final boolean down) {
+            final long now = System.currentTimeMillis();
+            if (now - this.lastCall > MAX_GAP)
+                this.held = false;
+            this.lastCall = now;
+            if (!down) {
+                this.held = false;
+                return false;
+            }
+            if (!this.held) {
+                this.held = true;
+                this.nextStep = now + FIRST_DELAY;
+                this.interval = START_INTERVAL;
+                return true;
+            }
+            if (now < this.nextStep)
+                return false;
+            this.nextStep = now + this.interval;
+            this.interval = Math.max(MIN_INTERVAL, this.interval - SPEED_UP);
+            return true;
+        }
+    }
 	/**
 	 * Constructor, establishes the properties of the screen.
 	 * 
@@ -156,20 +196,18 @@ public class TitleScreen extends Screen {
                 && !inputManager.isKeyDown(KeyEvent.VK_S))
             this.moveSoundReady = true;
 
-		if (this.selectionCooldown.checkFinished()) {
-			if (inputManager.isKeyDown(KeyEvent.VK_UP)
-					|| inputManager.isKeyDown(KeyEvent.VK_W)) {
-				this.selected = this.selected.previous();
-                playKeyMoveSound();
-				this.selectionCooldown.reset();
-			}
-			if (inputManager.isKeyDown(KeyEvent.VK_DOWN)
-					|| inputManager.isKeyDown(KeyEvent.VK_S)) {
-				this.selected = this.selected.next();
-                playKeyMoveSound();
-				this.selectionCooldown.reset();
-			}
-		}
+        final boolean up = this.upRepeat.step(inputManager.isKeyDown(KeyEvent.VK_UP)
+                || inputManager.isKeyDown(KeyEvent.VK_W));
+        final boolean down = this.downRepeat.step(inputManager.isKeyDown(KeyEvent.VK_DOWN)
+                || inputManager.isKeyDown(KeyEvent.VK_S));
+        if (up) {
+            this.selected = this.selected.previous();
+            playKeyMoveSound();
+        }
+        if (down) {
+            this.selected = this.selected.next();
+            playKeyMoveSound();
+        }
 		if (confirmPressed)
 			confirm();
 		if (inputManager.isMousePressed()) {

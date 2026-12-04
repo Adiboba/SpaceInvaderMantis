@@ -351,7 +351,9 @@ public class GameScreen extends Screen {
 	private Cooldown pauseSelectionCooldown;
 	/** Option the cursor is on in the pause menu. */
 	private PauseOption pauseSelection;
-	/** Pixel-art renderer used by the paused loadout preview. */
+    private final TitleScreen.KeyRepeat pauseUpRepeat = new TitleScreen.KeyRepeat();
+    private final TitleScreen.KeyRepeat pauseDownRepeat = new TitleScreen.KeyRepeat();
+    /** Pixel-art renderer used by the paused loadout preview. */
 	private final CardUI cardUI;
 	/** Whether the "Quit to menu?" confirmation is open (SCRUM-9). */
 	private boolean quitConfirmOpen;
@@ -1103,16 +1105,17 @@ public class GameScreen extends Screen {
 			return;
 		}
 
-		if (inputManager.isKeyDown(KeyEvent.VK_UP)
-				|| inputManager.isKeyDown(KeyEvent.VK_W)) {
-			this.pauseSelection = this.pauseSelection.previous();
-			MenuSounds.playMove();
-			this.pauseSelectionCooldown.reset();
-		} else if (inputManager.isKeyDown(KeyEvent.VK_DOWN)
-				|| inputManager.isKeyDown(KeyEvent.VK_S)) {
-			this.pauseSelection = this.pauseSelection.next();
-			MenuSounds.playMove();
-			this.pauseSelectionCooldown.reset();
+        boolean up = this.pauseUpRepeat.step(inputManager.isKeyDown(KeyEvent.VK_UP)
+                || inputManager.isKeyDown(KeyEvent.VK_W));
+        boolean down = this.pauseDownRepeat.step(inputManager.isKeyDown(KeyEvent.VK_DOWN)
+                || inputManager.isKeyDown(KeyEvent.VK_S));
+
+        if (up) {
+            this.pauseSelection = this.pauseSelection.previous();
+            MenuSounds.playMove();
+        } else if (down) {
+            this.pauseSelection = this.pauseSelection.next();
+            MenuSounds.playMove();
 		} else if (this.pauseSpaceReleased
 				&& inputManager.isKeyDown(KeyEvent.VK_SPACE)) {
 			this.pauseSelectionCooldown.reset();

@@ -29,7 +29,8 @@ public class SettingsScreen extends Screen {
 	private int draggingSlider = -1;
 	/** Whether the left mouse button was pressed on the previous frame. */
 	private boolean mouseWasPressed;
-
+    private final TitleScreen.KeyRepeat upRepeat = new TitleScreen.KeyRepeat();
+    private final TitleScreen.KeyRepeat downRepeat = new TitleScreen.KeyRepeat();
 	/** Rows on the main page: BGM slider, SFX slider, Controls. */
 	private static final int MAIN_ROWS = 3;
 	/** Main-page row that opens the Controls page. */
@@ -153,20 +154,20 @@ public class SettingsScreen extends Screen {
 		}
 		updateMouseVolume(mousePressed);
 
-		// Keyboard changes are paused while a slider is being dragged.
-		if (this.draggingSlider != -1
-				|| !this.selectionCooldown.checkFinished())
-			return;
+        boolean up = this.upRepeat.step(isUpDown());
+        boolean down = this.downRepeat.step(isDownDown());
 
-		if (isUpDown()) {
-			this.currentMenuItem =
-					(this.currentMenuItem + MAIN_ROWS - 1) % MAIN_ROWS;
-			MenuSounds.playMove();
-			this.selectionCooldown.reset();
-		} else if (isDownDown()) {
-			this.currentMenuItem = (this.currentMenuItem + 1) % MAIN_ROWS;
-			MenuSounds.playMove();
-			this.selectionCooldown.reset();
+        // Keyboard changes are paused while a slider is being dragged.
+        if (this.draggingSlider != -1)
+            return;
+
+        if (up) {
+            this.currentMenuItem =
+                    (this.currentMenuItem + MAIN_ROWS - 1) % MAIN_ROWS;
+            MenuSounds.playMove();
+        } else if (down) {
+            this.currentMenuItem = (this.currentMenuItem + 1) % MAIN_ROWS;
+            MenuSounds.playMove();
 		} else if (this.currentMenuItem == CONTROLS_ROW) {
 			if (isSelectDown()) {
 				this.controlsPage = true;
@@ -174,6 +175,8 @@ public class SettingsScreen extends Screen {
 				this.message = "";
 				this.waitForRelease = true;
 			}
+        } else if (!this.selectionCooldown.checkFinished()) {
+            return;
 		} else if (this.inputManager.isKeyDown(KeyEvent.VK_LEFT)) {
 			adjustSelectedVolume(-10);
 			this.selectionCooldown.reset();
@@ -188,21 +191,19 @@ public class SettingsScreen extends Screen {
 	 * back to the main page.
 	 */
 	private void updateControlsPage() {
-		if (!this.selectionCooldown.checkFinished())
-			return;
+        boolean up = this.upRepeat.step(isUpDown());
+        boolean down = this.downRepeat.step(isDownDown());
 
-		if (this.inputManager.isKeyDown(KeyEvent.VK_ESCAPE)) {
-			this.controlsPage = false;
-			this.currentMenuItem = CONTROLS_ROW;
-			this.waitForRelease = true;
-		} else if (isUpDown()) {
-			this.controlsSelection =
-					(this.controlsSelection + RESET_ROW) % (RESET_ROW + 1);
-			this.selectionCooldown.reset();
-		} else if (isDownDown()) {
-			this.controlsSelection =
-					(this.controlsSelection + 1) % (RESET_ROW + 1);
-			this.selectionCooldown.reset();
+        if (this.inputManager.isKeyDown(KeyEvent.VK_ESCAPE)) {
+            this.controlsPage = false;
+            this.currentMenuItem = CONTROLS_ROW;
+            this.waitForRelease = true;
+        } else if (up) {
+            this.controlsSelection =
+                    (this.controlsSelection + RESET_ROW) % (RESET_ROW + 1);
+        } else if (down) {
+            this.controlsSelection =
+                    (this.controlsSelection + 1) % (RESET_ROW + 1);
 		} else if (isSelectDown()) {
 			if (this.controlsSelection == RESET_ROW) {
 				this.keyBindings.resetToDefaults();

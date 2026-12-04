@@ -110,7 +110,8 @@ public class ShipSelectScreen extends Screen {
 	private boolean[] keysWereDown;
 	/** Mouse state last frame, so a held button clicks once. */
 	private boolean mouseWasDown;
-
+    private final TitleScreen.KeyRepeat upRepeat = new TitleScreen.KeyRepeat();
+    private final TitleScreen.KeyRepeat downRepeat = new TitleScreen.KeyRepeat();
 	/**
 	 * Constructor, establishes the properties of the screen.
 	 *
@@ -197,6 +198,10 @@ public class ShipSelectScreen extends Screen {
 	}
 
 	private void handleKeys() {
+        boolean up = this.upRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_UP)
+                || this.inputManager.isKeyDown(KeyEvent.VK_W));
+        boolean down = this.downRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_DOWN)
+                || this.inputManager.isKeyDown(KeyEvent.VK_S));
 		boolean confirm = pressed(KeyEvent.VK_SPACE)
 				|| pressed(KeyEvent.VK_ENTER);
 		if (confirm && this.row == Row.GEAR) {
@@ -207,10 +212,10 @@ public class ShipSelectScreen extends Screen {
 			toggleEffect();
 		} else if (pressed(KeyEvent.VK_ESCAPE) || confirm) {
 			this.isRunning = false;
-		} else if (pressed(KeyEvent.VK_UP) || pressed(KeyEvent.VK_W)) {
+        } else if (up) {
 			this.row = Row.values()[Math.floorMod(this.row.ordinal() - 1,
 					Row.values().length)];
-		} else if (pressed(KeyEvent.VK_DOWN) || pressed(KeyEvent.VK_S)) {
+        } else if (down) {
 			this.row = Row.values()[(this.row.ordinal() + 1)
 					% Row.values().length];
 		} else if (pressed(KeyEvent.VK_LEFT) || pressed(KeyEvent.VK_A)) {
