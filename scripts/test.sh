@@ -121,6 +121,7 @@ LEGACY_TESTS=(
   CampaignTest
   CountdownSkipTest
   DreadnoughtTest
+  EclipseTest
   EffectIntegrationTest
   EnemyTypeTest
   FinalBossAttackTest

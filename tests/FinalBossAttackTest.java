@@ -215,7 +215,7 @@ public final class FinalBossAttackTest {
     }
 
     private static void pausePreservesBossWarningsAndGracePeriod() throws Exception {
-        GameScreen screen = new GameScreen(new GameState(10, 0, 3, 0, 0, 0),
+        GameScreen screen = new GameScreen(new GameState(20, 0, 3, 0, 0, 0),
                 SETTINGS, false, WIDTH, HEIGHT, 60);
         screen.initialize();
         FinalBoss boss = (FinalBoss) get(screen, "midBoss");
