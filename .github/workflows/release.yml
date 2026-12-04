@@ -22,8 +22,8 @@ concurrency:
 
 jobs:
   jar:
-    # Only in our fork. Upstream would otherwise publish its own releases.
-    if: github.repository == 'eoieiie/Invaders-SDP-23621'
+    # Only in our sprint repo, so forks and copies do not publish releases.
+    if: github.repository == 'srhessaroslan-ux/Mantis-SpaceInvaders'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
