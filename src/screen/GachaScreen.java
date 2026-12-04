@@ -11,6 +11,8 @@ import engine.DiamondManager;
 import engine.DrawManager.SpriteType;
 import engine.PurchaseManager;
 import engine.soundEngine.MenuSounds;
+import engine.soundEngine.Sound;
+import engine.soundEngine.SoundManager;
 import entity.Ship.ShipType;
 import gear.GearAPI.Banner;
 import gear.GearAPI.GearInfo;
@@ -61,6 +63,8 @@ public class GachaScreen extends Screen {
     private static final int CUT_FALL_MS = 1600;
     private static final int CUT_REVEAL_MS = 1750;
     private static final int CUT_END_MS = 2500;
+    /** A Legendary cutscene runs longer, so its fanfare finishes, and can't be skipped. */
+    private static final int CUT_END_LEGENDARY_MS = 3800;
     private static final int MESSAGE_MS = 1800;
     private static final Color WARNING = new Color(255, 120, 120);
 
@@ -81,6 +85,10 @@ public class GachaScreen extends Screen {
     private int resultIndex;
     private Rarity best = Rarity.COMMON;
     private long cutStart;
+    /** Music paused for the pull, resumed when the player goes back to the banner. */
+    private Sound pausedBgm;
+    /** Whether this pull's reveal sound has played. */
+    private boolean revealPlayed;
     private String message = "";
     private Color messageColor = WARNING;
     private long messageUntil;
@@ -115,7 +123,9 @@ public class GachaScreen extends Screen {
             handleKeys();
             handleMouse();
         }
-        if (this.view == View.CUTSCENE && elapsed() >= CUT_END_MS)
+        if (this.view == View.CUTSCENE && !this.revealPlayed && elapsed() >= CUT_FALL_MS)
+            playReveal();
+        if (this.view == View.CUTSCENE && elapsed() >= cutEnd())
             this.view = View.OBTAINED;
         draw();
     }
@@ -150,12 +160,12 @@ public class GachaScreen extends Screen {
                 else if (ok || back) this.view = View.BANNER;
                 break;
             case CUTSCENE:
-                if (ok || back) this.view = View.OBTAINED;
+                if ((ok || back) && canSkip()) skipCutscene();
                 break;
             default:
                 if (left || right) moveResult(left ? -1 : 1);
                 else if (up || down) moveResult(up ? -5 : 5);
-                else if (ok || back || quit) this.view = View.BANNER;
+                else if (ok || back || quit) backToBanner();
                 break;
         }
         for (int i = 0; i < KEYS.length; i++)
@@ -195,7 +205,7 @@ public class GachaScreen extends Screen {
                 this.view = View.BANNER;
                 break;
             case CUTSCENE:
-                this.view = View.OBTAINED;
+                if (canSkip()) skipCutscene();
                 break;
             default:
                 for (int i = 0; i < this.results.size(); i++)
@@ -203,7 +213,7 @@ public class GachaScreen extends Screen {
                         this.resultIndex = i;
                         return;
                     }
-                this.view = View.BANNER;
+                backToBanner();
                 break;
         }
     }
@@ -271,7 +281,7 @@ public class GachaScreen extends Screen {
             String message = "Achievement unlocked: " + newlyUnlocked.get(0).getName();
             if (newlyUnlocked.size() > 1) message += " +" + (newlyUnlocked.size() - 1);
             showMessage(message, Color.GREEN);
-            this.messageUntil = System.currentTimeMillis() + CUT_END_MS + MESSAGE_MS;
+            this.messageUntil = System.currentTimeMillis() + CUT_END_LEGENDARY_MS + MESSAGE_MS;
         }
         this.resultIndex = 0;
         this.best = Rarity.COMMON;
@@ -279,10 +289,56 @@ public class GachaScreen extends Screen {
             if (p.gear.rarity.compareTo(this.best) > 0) this.best = p.gear.rarity;
         this.cutStart = System.currentTimeMillis();
         this.view = View.CUTSCENE;
+        // Pause the music for the pull and play the charge-up (SCRUM-103).
+        SoundManager sound = SoundManager.getInstance();
+        if (this.pausedBgm == null)
+            this.pausedBgm = sound.getCurrentBgm();
+        sound.stopBgm();
+        sound.playSfx(Sound.GACHA_PULL);
+        this.revealPlayed = false;
         this.logger.info("Gacha: " + count + " pull(s) on banner " + this.banner + ", best " + this.best);
     }
 
+    /** Ends the cutscene early (not for Legendary) and still plays the reveal sound. */
+    private void skipCutscene() {
+        if (!this.revealPlayed)
+            playReveal();
+        this.view = View.OBTAINED;
+    }
+
+    /** @return Whether the current cutscene may be skipped: a Legendary pull plays in full. */
+    private boolean canSkip() {
+        return this.best != Rarity.LEGENDARY;
+    }
+
+    /** @return When the current cutscene ends, in ms after it started. */
+    private int cutEnd() {
+        return this.best == Rarity.LEGENDARY ? CUT_END_LEGENDARY_MS : CUT_END_MS;
+    }
+
+    /** Plays the reveal sound for the best rarity of this pull. */
+    private void playReveal() {
+        this.revealPlayed = true;
+        Sound reveal = this.best == Rarity.LEGENDARY ? Sound.GACHA_REVEAL_LEGENDARY
+            : this.best == Rarity.EPIC ? Sound.GACHA_REVEAL_EPIC : Sound.GACHA_REVEAL;
+        SoundManager.getInstance().playSfx(reveal);
+    }
+
+    /** Leaves the results and resumes the music paused for the pull. */
+    private void backToBanner() {
+        this.view = View.BANNER;
+        resumeBgm();
+    }
+
+    private void resumeBgm() {
+        if (this.pausedBgm != null) {
+            SoundManager.getInstance().playBgm(this.pausedBgm);
+            this.pausedBgm = null;
+        }
+    }
+
     private void leave() {
+        resumeBgm();
         TitleScreen.selectNextTime(MenuItem.GACHA);
         this.returnCode = 1;
         this.isRunning = false;
@@ -562,7 +618,8 @@ public class GachaScreen extends Screen {
             this.drawManager.drawSizedString(name, (this.width - this.drawManager.getSizedStringWidth(name, 24f)) / 2,
                 this.height / 2, Color.WHITE, 24f);
         }
-        this.drawManager.drawKeyHints(this, "space skip");
+        if (canSkip())
+            this.drawManager.drawKeyHints(this, "space skip");
     }
 
     private void drawObtained() {

@@ -77,6 +77,14 @@ public enum Sound {
 	GAME_OVER("sounds/game_over.wav", Category.SFX),
 	/** Level cleared with lives left. */
 	VICTORY("sounds/victory.wav", Category.SFX),
+	/** Gacha pull: rising charge while the meteor falls. */
+	GACHA_PULL("sounds/gacha_pull.wav", Category.SFX),
+	/** Gacha reveal for a Common or Rare best result. */
+	GACHA_REVEAL("sounds/gacha_reveal.wav", Category.SFX),
+	/** Gacha reveal for an Epic best result. */
+	GACHA_REVEAL_EPIC("sounds/gacha_reveal_epic.wav", Category.SFX),
+	/** Gacha reveal for a Legendary best result. */
+	GACHA_REVEAL_LEGENDARY("sounds/gacha_reveal_legendary.wav", Category.SFX),
 
 	/** Background music of the title screen. */
 	BGM_TITLE("sounds/bgm_title.wav", Category.BGM),
