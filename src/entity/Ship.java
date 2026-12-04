@@ -128,6 +128,10 @@ public class Ship extends Entity {
 	private double gearFireRateMultiplier = 1.0;
 	/** Multiplicative movement-speed bonus from equipped gear. */
 	private double gearMovementSpeedMultiplier = 1.0;
+	/** Multiplicative bullet-speed bonus from equipped gear. */
+	private double gearProjectileSpeedMultiplier = 1.0;
+	/** Part of a pixel left over from the last move, so decimal speeds add up (SCRUM-81). */
+	private double moveCarry = 0.0;
 	/** Multiplicative projectile speed bonus from equipped cards. */
 	private double cardProjectileSpeedMultiplier = 1.0;
 	/** Additive Griffin Blessing bonuses to the selected ship's base stats. */
@@ -186,7 +190,7 @@ public class Ship extends Entity {
 	 * reached.
 	 */
 	public final void moveRight() {
-		this.positionX += getSpeed();
+		this.positionX += nextStep();
 	}
 
 	/**
@@ -194,7 +198,15 @@ public class Ship extends Entity {
 	 * reached.
 	 */
 	public final void moveLeft() {
-		this.positionX -= getSpeed();
+		this.positionX -= nextStep();
+	}
+
+	/** Whole pixels for this frame's move; the leftover fraction carries over. */
+	private int nextStep() {
+		this.moveCarry += getExactSpeed();
+		int step = (int) this.moveCarry;
+		this.moveCarry -= step;
+		return step;
 	}
 
 	/**
@@ -216,7 +228,8 @@ public class Ship extends Entity {
 			this.shootingCooldown.reset();
 			final int centerX = positionX + this.width / 2;
 			final int bulletSpeed = (int) Math.round((BULLET_SPEED
-					- this.itemBulletSpeedBonus) * this.cardProjectileSpeedMultiplier);
+					- this.itemBulletSpeedBonus) * this.cardProjectileSpeedMultiplier
+					* this.gearProjectileSpeedMultiplier);
 			if (pattern != null && pattern.getProjectileCount() > 1) {
 				final int speedMagnitude = Math.max(1, Math.abs(bulletSpeed));
 				final int projectileWidth = Math.max(1, (int) Math.round(
@@ -329,10 +342,12 @@ public class Ship extends Entity {
 
 	/** Applies percentage-based bonuses from the ship's equipped gear. */
 	public final void setGearBonuses(final double movementSpeedBonus,
-				final double fireRateBonus, final double projectileSizeBonus) {
+				final double fireRateBonus, final double projectileSizeBonus,
+				final double projectileSpeedBonus) {
 		this.gearMovementSpeedMultiplier = Math.max(1.0, 1.0 + movementSpeedBonus);
 		this.gearFireRateMultiplier = Math.max(1.0, 1.0 + fireRateBonus);
 		this.gearProjectileSizeMultiplier = Math.max(1.0, 1.0 + projectileSizeBonus);
+		this.gearProjectileSpeedMultiplier = Math.max(1.0, 1.0 + projectileSpeedBonus);
 		updateShootingInterval();
 	}
 
@@ -444,7 +459,12 @@ public class Ship extends Entity {
 	 * @return Speed of the ship, including any item bonus.
 	 */
 	public final int getSpeed() {
-		return (int) Math.round(this.type.speed * this.gearMovementSpeedMultiplier)
+		return (int) Math.round(getExactSpeed());
+	}
+
+	/** @return Speed with decimals, so small gear bonuses still count. */
+	public final double getExactSpeed() {
+		return this.type.speed * this.gearMovementSpeedMultiplier
 				+ this.itemMovementSpeedBonus + this.cardMovementSpeedBonus;
 	}
 

@@ -455,18 +455,20 @@ public class GameScreen extends Screen {
 		// Initialize the player in both boss and normal stages.
 		this.ship = new Ship(this.width / 2, this.height - 42,
 				Core.getSelectedShipType());
-		// SCRUM-81: apply the primary stat bonus from each equipped gear slot.
-		gear.GearSystem gearSystem = GearSystem.getInstance();
-		gear.GearAPI.GearInfo wing = gearSystem.getEquipped(this.ship.getType(),
-				gear.GearAPI.GearSlot.WING);
-		gear.GearAPI.GearInfo equippedEngine = gearSystem.getEquipped(this.ship.getType(),
-				gear.GearAPI.GearSlot.ENGINE);
-		gear.GearAPI.GearInfo thrusters = gearSystem.getEquipped(this.ship.getType(),
-				gear.GearAPI.GearSlot.THRUSTERS);
+		// SCRUM-81: each equipped gear boosts one stat; two pieces on the same stat add up.
+		java.util.EnumMap<gear.GearAPI.GearStat, Double> gearBonus =
+				new java.util.EnumMap<>(gear.GearAPI.GearStat.class);
+		for (gear.GearAPI.GearSlot slot : gear.GearAPI.GearSlot.values()) {
+			gear.GearAPI.GearInfo piece = GearSystem.getInstance()
+					.getEquipped(this.ship.getType(), slot);
+			if (piece != null)
+				gearBonus.merge(piece.stat, piece.statBonus, Double::sum);
+		}
 		this.ship.setGearBonuses(
-				thrusters == null ? 0.0 : thrusters.statBonus,
-				equippedEngine == null ? 0.0 : equippedEngine.statBonus,
-				wing == null ? 0.0 : wing.statBonus);
+				gearBonus.getOrDefault(gear.GearAPI.GearStat.MOVE_SPEED, 0.0),
+				gearBonus.getOrDefault(gear.GearAPI.GearStat.FIRE_RATE, 0.0),
+				gearBonus.getOrDefault(gear.GearAPI.GearStat.BULLET_SIZE, 0.0),
+				gearBonus.getOrDefault(gear.GearAPI.GearStat.BULLET_SPEED, 0.0));
 
 		// Distinct mid-boss and final boss encounters.
 		if (engine.BossIntro.forLevel(this.level) != null) {

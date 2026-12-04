@@ -92,6 +92,7 @@ JUNIT_TESTS=(
   GearEquipTest
   GearSaveTest
   GearSellTest
+  GearStatTest
 )
 for test_class in "${JUNIT_TESTS[@]}"; do
   TOTAL_COUNT=$((TOTAL_COUNT + 1))

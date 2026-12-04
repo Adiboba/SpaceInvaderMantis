@@ -6,6 +6,7 @@ import engine.DrawManager;
 import gear.GearAPI.GearInfo;
 import gear.GearAPI.GearSet;
 import gear.GearAPI.GearSlot;
+import gear.GearAPI.GearStat;
 import gear.GearAPI.Rarity;
 
 /**
@@ -79,16 +80,17 @@ final class GearArt {
 
     /** One line about a gear: "Legendary Wing . Set A piece". */
     static String describe(GearInfo gear) {
-        String stat = gear.statBonus <= 0.0 ? "" : " . " + statName(gear.slot)
+        String stat = gear.statBonus <= 0.0 ? "" : " . " + statName(gear.stat)
             + " +" + Math.round(gear.statBonus * 100) + "%";
         return rarityName(gear.rarity) + " " + slotName(gear.slot) + stat
             + (gear.set == null ? "" : " . Set " + gear.set.name() + " piece");
     }
 
-    private static String statName(GearSlot slot) {
-        switch (slot) {
-            case WING: return "Bullet Size";
-            case ENGINE: return "Fire Rate";
+    private static String statName(GearStat stat) {
+        switch (stat) {
+            case BULLET_SIZE: return "Bullet Size";
+            case FIRE_RATE: return "Fire Rate";
+            case BULLET_SPEED: return "Bullet Speed";
             default: return "Movement Speed";
         }
     }
