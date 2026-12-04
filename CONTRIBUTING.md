@@ -43,6 +43,10 @@ The title becomes the squash commit on `main`, so it must say which epic and whi
 | Visuals (SCRUM-12) | `visuals` |
 | Sound (SCRUM-14) | `sound` |
 | Display and Resolution (SCRUM-10) | `display` |
+| Attachments & Gacha (SCRUM-79) | `gacha` |
+| Gameplay (SCRUM-7) | `gameplay` |
+| Card System (SCRUM-96) | `cardsystem` |
+
 
 New epic in Jira → add its short name here in the same PR that first uses it.
 

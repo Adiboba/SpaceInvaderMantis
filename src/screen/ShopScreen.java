@@ -12,6 +12,8 @@ import engine.DiamondManager;
 import engine.DrawManager.SpriteType;
 import engine.PurchaseManager;
 import engine.PurchaseManager.PurchaseResult;
+import engine.soundEngine.Sound;
+import engine.soundEngine.SoundManager;
 import entity.Ship.ShipType;
 import item.ItemAPI;
 import item.ItemSystem;
@@ -25,9 +27,8 @@ import shop.Skin;
 
 /**
  * The shop (GoG - Currency System). Six tabs: Ships, Skins, Looks,
- * Upgrades, Effects and Night Market. The left side lists what is for sale,
- * the right side
- * shows the selected entry with its price and BUY buttons.
+ * Upgrades, Effects and Night Market. A large showcase displays the selected
+ * entry and its preview, details, price and BUY buttons above the catalogue.
  *
  * Skins and upgrades can be paid with coins or diamonds, so they get one
  * BUY button per currency. Upgrades can be bought again to level them up.
@@ -95,17 +96,17 @@ public class ShopScreen extends Screen {
 	}
 
 	/** Space between the screen edge and the panels. */
-	private static final int MARGIN = 16;
+	private static final int MARGIN = 20;
 	/** Height of the tab bar. */
-	private static final int TAB_HEIGHT = 20;
+	private static final int TAB_HEIGHT = 28;
 	/** Height of one row in the list. */
-	private static final int ROW_HEIGHT = 30;
-	/** Width of the list on the left. */
-	private static final int LIST_WIDTH = 188;
-	/** Gap between the list and the detail panel. */
-	private static final int PANEL_GAP = 8;
+	private static final int ROW_HEIGHT = 48;
+	/** Height reserved for the large selected-item showcase. */
+	private static final int DETAIL_HEIGHT = 300;
+	/** Gap between the showcase and the catalogue list. */
+	private static final int PANEL_GAP = 12;
 	/** Width of the scroll arrows column. */
-	private static final int SCROLL_WIDTH = 12;
+	private static final int SCROLL_WIDTH = 22;
 	/** How long a purchase message stays on screen. */
 	private static final long MESSAGE_MILLIS = 3000;
 	/** Colour of prices the player cannot afford. */
@@ -114,6 +115,10 @@ public class ShopScreen extends Screen {
 	private static final Color BORDER = new Color(70, 70, 70);
 	/** Colour of the LIMITED tag. */
 	private static final Color LIMITED = new Color(255, 120, 200);
+	/** Deep-space panel fill; translucent so the stars show through faintly. */
+	private static final Color PANEL_FILL = new Color(8, 12, 28, 170);
+	/** Tab label size; smaller than the shared small font so NIGHT MKT fits. */
+	private static final float TAB_FONT_SIZE = 8f;
 
 	/** Keys watched for presses (not holds). */
 	private static final int[] KEYS = { KeyEvent.VK_LEFT, KeyEvent.VK_RIGHT,
@@ -123,6 +128,9 @@ public class ShopScreen extends Screen {
 			KeyEvent.VK_V };
 
 	/** Tab shown. */
+	/** Extra space between description lines; the pixel font fills its whole line height. */
+	private static final int DESCRIPTION_LINE_GAP = 4;
+
 	private Tab tab = Tab.SHIPS;
 	/** Rows of the tab shown. */
 	private List<Entry> entries = new ArrayList<Entry>();
@@ -138,6 +146,10 @@ public class ShopScreen extends Screen {
 	private boolean[] keysWereDown;
 	/** Mouse state last frame, so a held button clicks once. */
 	private boolean mouseWasDown;
+    private final TitleScreen.KeyRepeat upRepeat = new TitleScreen.KeyRepeat();
+    private final TitleScreen.KeyRepeat downRepeat = new TitleScreen.KeyRepeat();
+	/** Stars behind the shop, same as the main menu. */
+	private final Starfield starfield;
 
 	/**
 	 * Constructor, establishes the properties of the screen.
@@ -152,6 +164,7 @@ public class ShopScreen extends Screen {
 	public ShopScreen(final int width, final int height, final int fps) {
 		super(width, height, fps);
 		this.returnCode = 1;
+		this.starfield = new Starfield(width, height);
 		showTab(Tab.SHIPS);
 	}
 
@@ -183,6 +196,7 @@ public class ShopScreen extends Screen {
 			handleKeys();
 			handleMouse();
 		}
+		this.starfield.update();
 		draw();
 	}
 
@@ -203,6 +217,10 @@ public class ShopScreen extends Screen {
 
 	/** Reacts to key presses. */
 	private void handleKeys() {
+        boolean up = this.upRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_UP)
+                || this.inputManager.isKeyDown(KeyEvent.VK_W));
+        boolean down = this.downRepeat.step(this.inputManager.isKeyDown(KeyEvent.VK_DOWN)
+                || this.inputManager.isKeyDown(KeyEvent.VK_S));
 		if (pressed(KeyEvent.VK_ESCAPE)) {
 			this.isRunning = false;
 		} else if (pressed(KeyEvent.VK_LEFT) || pressed(KeyEvent.VK_A)) {
@@ -211,9 +229,9 @@ public class ShopScreen extends Screen {
 		} else if (pressed(KeyEvent.VK_RIGHT) || pressed(KeyEvent.VK_D)) {
 			showTab(Tab.values()[(this.tab.ordinal() + 1)
 					% Tab.values().length]);
-		} else if (pressed(KeyEvent.VK_UP) || pressed(KeyEvent.VK_W)) {
+        } else if (up) {
 			select(this.selected - 1);
-		} else if (pressed(KeyEvent.VK_DOWN) || pressed(KeyEvent.VK_S)) {
+		} else if (down) {
 			select(this.selected + 1);
 		} else if (pressed(KeyEvent.VK_SPACE) || pressed(KeyEvent.VK_ENTER)) {
 			buySelected(null);
@@ -253,6 +271,15 @@ public class ShopScreen extends Screen {
 		}
 		if (scrollDownArea().contains(x, y)) {
 			select(this.scroll + visibleRows());
+			return;
+		}
+		if (scrollbarTrackArea().contains(x, y)
+				&& this.entries.size() > visibleRows()) {
+			int maxScroll = this.entries.size() - visibleRows();
+			Rectangle track = scrollbarTrackArea();
+			int relativeY = Math.max(0, Math.min(track.height, y - track.y));
+			this.scroll = Math.round((float) relativeY / track.height * maxScroll);
+			this.selected = Math.min(this.entries.size() - 1, this.scroll);
 			return;
 		}
 		if (this.entries.isEmpty())
@@ -353,6 +380,7 @@ public class ShopScreen extends Screen {
 				entry.discounted);
 		switch (result) {
 			case SUCCESS:
+				SoundManager.getInstance().playSfx(Sound.PURCHASE);
 				showMessage((item.isRepeatable() ? item.getName() + " is now"
 								+ " level " + purchases.getQuantity(item) + "! "
 								: "Bought " + item.getName() + "! ") + afterBuying(item),
@@ -406,7 +434,7 @@ public class ShopScreen extends Screen {
 	// --- Layout. Drawing and clicking both use these, so they line up. ---
 
 	private int balanceBaseline() {
-		return this.height / 8 + 28;
+		return this.height / 8 + 36;
 	}
 
 	private int tabTop() {
@@ -414,15 +442,19 @@ public class ShopScreen extends Screen {
 	}
 
 	private int bodyTop() {
-		return tabTop() + TAB_HEIGHT + 8;
+		return tabTop() + TAB_HEIGHT + 12;
 	}
 
 	private int bodyBottom() {
-		return this.height - 70;
+		return this.height - 82;
+	}
+
+	private int listTop() {
+		return bodyTop() + DETAIL_HEIGHT + PANEL_GAP;
 	}
 
 	private int visibleRows() {
-		return Math.max(1, (bodyBottom() - bodyTop()) / ROW_HEIGHT);
+		return Math.max(1, (bodyBottom() - listTop()) / ROW_HEIGHT);
 	}
 
 	private Rectangle tabArea(final Tab each) {
@@ -433,32 +465,48 @@ public class ShopScreen extends Screen {
 	}
 
 	private Rectangle rowArea(final int row) {
-		return new Rectangle(MARGIN, bodyTop() + row * ROW_HEIGHT,
-				LIST_WIDTH - SCROLL_WIDTH - 2, ROW_HEIGHT - 3);
+		return new Rectangle(MARGIN, listTop() + row * ROW_HEIGHT,
+				this.width - MARGIN * 2 - SCROLL_WIDTH - 4, ROW_HEIGHT - 4);
 	}
 
 	private Rectangle scrollUpArea() {
-		return new Rectangle(MARGIN + LIST_WIDTH - SCROLL_WIDTH, bodyTop(),
-				SCROLL_WIDTH, ROW_HEIGHT);
+		return new Rectangle(this.width - MARGIN - SCROLL_WIDTH,
+				listTop(), SCROLL_WIDTH, ROW_HEIGHT);
 	}
 
 	private Rectangle scrollDownArea() {
-		return new Rectangle(MARGIN + LIST_WIDTH - SCROLL_WIDTH,
-				bodyTop() + (visibleRows() - 1) * ROW_HEIGHT, SCROLL_WIDTH,
-				ROW_HEIGHT);
+		return new Rectangle(this.width - MARGIN - SCROLL_WIDTH,
+				listTop() + (visibleRows() - 1) * ROW_HEIGHT,
+				SCROLL_WIDTH, ROW_HEIGHT);
+	}
+
+	private Rectangle scrollbarTrackArea() {
+		return new Rectangle(this.width - MARGIN - SCROLL_WIDTH,
+				listTop(), SCROLL_WIDTH, visibleRows() * ROW_HEIGHT - 4);
+	}
+
+	private void drawScrollbar() {
+		if (this.entries.size() <= visibleRows()) return;
+		Rectangle track = scrollbarTrackArea();
+		this.drawManager.fillBox(track.x + 7, track.y, 5, track.height,
+				new Color(35, 35, 35));
+		int thumbHeight = Math.max(18, track.height * visibleRows() / this.entries.size());
+		int maxScroll = this.entries.size() - visibleRows();
+		int thumbY = track.y + (track.height - thumbHeight) * this.scroll
+				/ Math.max(1, maxScroll);
+		this.drawManager.fillBox(track.x + 5, thumbY, 9, thumbHeight, this.tab.color);
 	}
 
 	private Rectangle detailArea() {
-		int left = MARGIN + LIST_WIDTH + PANEL_GAP;
-		return new Rectangle(left, bodyTop(), this.width - MARGIN - left,
-				visibleRows() * ROW_HEIGHT - 3);
+		return new Rectangle(MARGIN, bodyTop(), this.width - MARGIN * 2,
+				DETAIL_HEIGHT);
 	}
 
 	/** @return Area of the BUY button(s) row. */
 	private Rectangle buyRow() {
 		Rectangle detail = detailArea();
-		return new Rectangle(detail.x + 12, detail.y + detail.height - 32,
-				detail.width - 24, 22);
+		return new Rectangle(detail.x + 16, detail.y + detail.height - 42,
+			detail.width - 32, 30);
 	}
 
 	/**
@@ -491,6 +539,7 @@ public class ShopScreen extends Screen {
 	 */
 	private void draw() {
 		this.drawManager.initDrawing(this);
+		this.drawManager.drawStarfield(this, this.starfield);
 		this.drawManager.drawScreenTitle(this, MenuItem.SHOP.getTitle());
 		drawBalances();
 		drawTabs();
@@ -498,7 +547,7 @@ public class ShopScreen extends Screen {
 		drawDetail();
 		drawMessage();
 		this.drawManager.drawKeyHints(this,
-				"arrows/click select | C coins | V diamonds | esc back");
+				"arrows select | C coins | V diamonds | esc back");
 		this.drawManager.completeDrawing(this);
 	}
 
@@ -530,9 +579,12 @@ public class ShopScreen extends Screen {
 			this.drawManager.drawBox(area.x, area.y, area.width - 1,
 					area.height - 1, active ? each.color : BORDER);
 			String title = each.title.toUpperCase();
-			this.drawManager.drawSmallString(title, area.x + (area.width
-							- this.drawManager.getSmallStringWidth(title)) / 2,
-					area.y + 14, active ? each.color : Color.GRAY);
+			int titleWidth = this.drawManager.getSizedStringWidth(title,
+					TAB_FONT_SIZE);
+			this.drawManager.drawSizedString(title,
+					area.x + (area.width - titleWidth) / 2,
+					area.y + area.height / 2 + 4,
+					active ? each.color : Color.GRAY, TAB_FONT_SIZE);
 		}
 	}
 
@@ -556,16 +608,20 @@ public class ShopScreen extends Screen {
 			boolean isSelected = index == this.selected;
 			boolean soldOut = purchases.isMaxed(entry.item);
 
+			this.drawManager.fillBox(area.x, area.y, area.width,
+					area.height, PANEL_FILL);
 			if (isSelected)
 				this.drawManager.fillBox(area.x, area.y, area.width,
 						area.height, tint(this.tab.color));
 			this.drawManager.drawBox(area.x, area.y, area.width - 1,
 					area.height - 1, isSelected ? this.tab.color : BORDER);
+			if (isSelected)
+				drawHudCorners(area, Color.WHITE);
 
 			Color nameColor = isSelected ? this.tab.color
 					: soldOut ? Color.GRAY : Color.WHITE;
 			this.drawManager.drawSmallString(entry.item.getName()
-					.toUpperCase(), area.x + 6, area.y + 12, nameColor);
+					.toUpperCase(), area.x + 14, area.y + 19, nameColor);
 			String tag = null;
 			Color tagColor = Color.YELLOW;
 			if (entry.discounted) {
@@ -575,11 +631,11 @@ public class ShopScreen extends Screen {
 				tagColor = LIMITED;
 			}
 			if (tag != null)
-				this.drawManager.drawSmallString(tag, area.x + area.width - 6
+				this.drawManager.drawSmallString(tag, area.x + area.width - 8
 								- this.drawManager.getSmallStringWidth(tag),
-						area.y + 12, tagColor);
+						area.y + 19, tagColor);
 
-			int baseline = area.y + 24;
+			int baseline = area.y + 38;
 			if (soldOut) {
 				this.drawManager.drawSmallString(entry.item.isRepeatable()
 								? "MAX LEVEL" : "OWNED", area.x + 6, baseline,
@@ -602,11 +658,8 @@ public class ShopScreen extends Screen {
 			}
 		}
 
-		// Scroll arrows, only when the list does not fit.
-		if (this.scroll > 0)
-			drawArrow(scrollUpArea(), "^");
-		if (this.scroll + visibleRows() < this.entries.size())
-			drawArrow(scrollDownArea(), "v");
+		// A proportional scrollbar replaces the old tiny arrow-only cue.
+		drawScrollbar();
 	}
 
 	private void drawArrow(final Rectangle area, final String arrow) {
@@ -643,11 +696,14 @@ public class ShopScreen extends Screen {
 		return left + 12 + this.drawManager.getSmallStringWidth(text) + 12;
 	}
 
-	/** Right-hand panel: preview, description, price and BUY. */
+	/** Large showcase: preview, description, price and BUY controls. */
 	private void drawDetail() {
 		Rectangle area = detailArea();
+		this.drawManager.fillBox(area.x, area.y, area.width, area.height,
+				PANEL_FILL);
 		this.drawManager.drawBox(area.x, area.y, area.width, area.height,
 				BORDER);
+		drawHudCorners(area, this.tab.color);
 		if (this.entries.isEmpty()) {
 			if (this.tab == Tab.EFFECTS)
 				drawEffectsPlaceholderDetail(area);
@@ -657,32 +713,44 @@ public class ShopScreen extends Screen {
 		Entry entry = this.entries.get(this.selected);
 		ShopItem item = entry.item;
 		PurchaseManager purchases = PurchaseManager.getInstance();
-		int centerX = area.x + area.width / 2;
+		int previewCenter = area.x + 92;
+		int infoLeft = area.x + 190;
+		int infoCenter = infoLeft + (area.width - (infoLeft - area.x)) / 2;
+
+		// A dedicated preview stage gives the item artwork visual weight.
+		this.drawManager.fillBox(area.x + 14, area.y + 48, 156, 170,
+				tint(this.tab.color));
+		this.drawManager.drawBox(area.x + 14, area.y + 48, 156, 170,
+				this.tab.color);
+		this.drawManager.fillBox(area.x + 178, area.y + 20, 1,
+				area.height - 76, BORDER);
+		this.drawManager.drawSmallString("PREVIEW", area.x + 24,
+				area.y + 38, Color.GRAY);
 
 		String name = item.getName();
-		this.drawManager.drawRegularString(name, centerX
-						- this.drawManager.getRegularStringWidth(name) / 2,
-				area.y + 22, this.tab.color);
-
-		drawPreview(item, centerX, area.y + 36);
+		this.drawManager.drawRegularString(name, infoCenter
+				- this.drawManager.getRegularStringWidth(name) / 2,
+				area.y + 36, this.tab.color);
+		if (item.getCategory() != ShopCategory.EFFECT)
+			drawOrbitRing(previewCenter, area.y + 150);
+		drawPreview(item, previewCenter, area.y + 92);
 
 		int lineHeight = this.drawManager.getSmallLineHeight();
-		int y = area.y + 94;
-		drawCentered(item.getCategory().getLabel().toUpperCase(), centerX, y,
-				Color.GRAY);
-		y += lineHeight + 4;
+		int y = area.y + 70;
+		drawCentered(item.getCategory().getLabel().toUpperCase(), infoCenter,
+				y, Color.GRAY);
+		y += lineHeight + 5;
 		for (String line : wrap(item.getDescription().toUpperCase(),
-				area.width - 20)) {
-			drawCentered(line, centerX, y, Color.WHITE);
-			y += lineHeight;
+				area.width - 205)) {
+			drawCentered(line, infoCenter, y, Color.WHITE);
+			y += lineHeight + DESCRIPTION_LINE_GAP;
 		}
-		y += 4;
+		y += 5;
 		for (String line : extraLines(item)) {
-			drawCentered(line, centerX, y, new Color(170, 170, 170));
-			y += lineHeight;
+			drawCentered(line, infoCenter, y, new Color(170, 170, 170));
+			y += lineHeight + DESCRIPTION_LINE_GAP;
 		}
 
-		// Price label above the buttons.
 		int priceBaseline = buyRow().y - 10;
 		boolean maxed = purchases.isMaxed(item);
 		boolean ended = !maxed
@@ -690,7 +758,7 @@ public class ShopScreen extends Screen {
 		String priceLabel = item.isRepeatable() && !maxed
 				? "PRICE OF LEVEL " + (purchases.getQuantity(item) + 1)
 				: "PRICE";
-		this.drawManager.drawSmallString(priceLabel, area.x + 12,
+		this.drawManager.drawSmallString(priceLabel, area.x + 14,
 				priceBaseline, Color.GRAY);
 		if (entry.discounted && !maxed) {
 			StringBuilder was = new StringBuilder("WAS");
@@ -699,19 +767,19 @@ public class ShopScreen extends Screen {
 					was.append(was.length() > 3 ? " / " : " ").append(item
 							.getPrice(currency, purchases.getQuantity(item)));
 			String text = was.toString();
-			this.drawManager.drawSmallString(text, area.x + area.width - 12
-							- this.drawManager.getSmallStringWidth(text),
+			this.drawManager.drawSmallString(text, area.x + area.width - 14
+						- this.drawManager.getSmallStringWidth(text),
 					priceBaseline, Color.GRAY);
 		}
 
-		// One finished button, or one BUY button per currency.
 		if (maxed || ended) {
 			Rectangle button = buyRow();
 			String label = ended ? "SOLD OUT"
 					: item.isRepeatable() ? "MAX LEVEL" : "OWNED";
 			this.drawManager.drawBox(button.x, button.y, button.width,
 					button.height, Color.DARK_GRAY);
-			drawCentered(label, centerX, button.y + 15, Color.DARK_GRAY);
+			drawCentered(label, area.x + area.width / 2,
+					button.y + 21, Color.DARK_GRAY);
 			return;
 		}
 		for (Currency currency : Currency.values()) {
@@ -725,14 +793,14 @@ public class ShopScreen extends Screen {
 				this.drawManager.fillBox(button.x, button.y, button.width,
 						button.height, tint(this.tab.color));
 			this.drawManager.drawBox(button.x, button.y, button.width,
-					button.height, color);
+						button.height, color);
 			String label = "BUY " + price;
 			int labelWidth = 12 + this.drawManager.getSmallStringWidth(label);
 			int left = button.x + (button.width - labelWidth) / 2;
-			this.drawManager.drawCurrencyIcon(left, button.y + 15,
-					currency == Currency.DIAMONDS, 8);
-			this.drawManager.drawSmallString(label, left + 12, button.y + 15,
-					affordable ? color : TOO_EXPENSIVE);
+			this.drawManager.drawCurrencyIcon(left, button.y + 21,
+						currency == Currency.DIAMONDS, 8);
+			this.drawManager.drawSmallString(label, left + 12, button.y + 21,
+						affordable ? color : TOO_EXPENSIVE);
 		}
 	}
 
@@ -780,9 +848,9 @@ public class ShopScreen extends Screen {
 		String name = "Comet Trail";
 		this.drawManager.drawRegularString(name, centerX
 				- this.drawManager.getRegularStringWidth(name) / 2,
-				area.y + 22, Tab.EFFECTS.color);
-		drawCometTrailPreview(centerX, area.y + 36);
-		int y = area.y + 94;
+				area.y + 28, Tab.EFFECTS.color);
+		drawCometTrailPreview(centerX, area.y + 92);
+		int y = area.y + 180;
 		drawCentered("BULLET EFFECT", centerX, y, Color.GRAY);
 		y += this.drawManager.getSmallLineHeight() + 4;
 		drawCentered("COMING SOON", centerX, y, Color.WHITE);
@@ -811,7 +879,7 @@ public class ShopScreen extends Screen {
 		// Ship in the selected skin colour.
 		SpriteType shipSprite = selectedShipSprite();
 		int[] size = this.drawManager.getSpriteSize(shipSprite);
-		int shipY = top + 26;
+		int shipY = top + 34;
 		this.drawManager.drawSpriteScaled(shipSprite,
 				centerX - size[0] * pixel / 2, shipY, pixel,
 				purchases.getSelectedSkin().colorAt(now));
@@ -862,7 +930,7 @@ public class ShopScreen extends Screen {
 		Color bolt = LIGHTNING_COLORS[(int) (now / 1200 % 3)];
 		float k = (now % 1200) / 1200f;
 		int enemyY = top + 4;
-		int shipY = top + 30;
+		int shipY = top + 38;
 
 		// Ship in the selected skin colour.
 		SpriteType shipSprite = selectedShipSprite();
@@ -977,7 +1045,7 @@ public class ShopScreen extends Screen {
 	private void drawPreview(final ShopItem item, final int centerX,
 							 final int top) {
 		PurchaseManager purchases = PurchaseManager.getInstance();
-		final int pixel = 3;
+		final int pixel = 5;
 		switch (item.getCategory()) {
 			case SHAPE: {
 				// A ship look: its shape, in the colour skin currently used.
@@ -1017,14 +1085,14 @@ public class ShopScreen extends Screen {
 				break;
 			default: {
 				Color color = itemColor(item);
-				int badge = 30;
+				int badge = 48;
 				int left = centerX - badge / 2;
 				this.drawManager.fillBox(left, top, badge, badge, tint(color));
 				this.drawManager.drawBox(left, top, badge, badge, color);
 				String letter = item.getName().substring(0, 1);
 				this.drawManager.drawRegularString(letter, centerX
 								- this.drawManager.getRegularStringWidth(letter) / 2,
-						top + 21, color);
+						top + 32, color);
 				break;
 			}
 		}
@@ -1080,8 +1148,9 @@ public class ShopScreen extends Screen {
 				break;
 			}
 			case EFFECT:
-				lines.add(purchases.isOwned(item) ? "SWITCH ON/OFF IN CUSTOMIZE"
-						: "LOOK ONLY - NO STAT CHANGE");
+				// The description already says "Look only".
+				if (purchases.isOwned(item))
+					lines.add("SWITCH ON/OFF IN CUSTOMIZE");
 				break;
 			default:
 				break;
@@ -1148,6 +1217,62 @@ public class ShopScreen extends Screen {
 		if (line.length() > 0)
 			lines.add(line.toString());
 		return lines;
+	}
+
+	/**
+	 * Draws a dotted orbit ring under the preview, with a small moon
+	 * travelling around it.
+	 *
+	 * @param centerX
+	 *            Centre of the ring.
+	 * @param centerY
+	 *            Vertical centre of the ring.
+	 */
+	private void drawOrbitRing(final int centerX, final int centerY) {
+		int rx = 60;
+		int ry = 12;
+		int dots = 40;
+		Color ring = new Color(this.tab.color.getRed(),
+				this.tab.color.getGreen(), this.tab.color.getBlue(), 110);
+		for (int i = 0; i < dots; i++) {
+			double a = 2 * Math.PI * i / dots;
+			int x = centerX + (int) Math.round(Math.cos(a) * rx);
+			int y = centerY + (int) Math.round(Math.sin(a) * ry);
+			this.drawManager.fillBox(x - 1, y - 1, 2, 2, ring);
+		}
+		// The moon finishes one lap every 3 seconds.
+		double moon = (System.currentTimeMillis() % 3000) / 3000.0
+				* 2 * Math.PI;
+		int mx = centerX + (int) Math.round(Math.cos(moon) * rx);
+		int my = centerY + (int) Math.round(Math.sin(moon) * ry);
+		this.drawManager.fillBox(mx - 2, my - 2, 4, 4, Color.WHITE);
+	}
+
+	/**
+	 * Draws sci-fi HUD brackets on the four corners of a panel.
+	 *
+	 * @param r
+	 *            Panel bounds.
+	 * @param color
+	 *            Bracket colour.
+	 */
+	private void drawHudCorners(final Rectangle r, final Color color) {
+		int len = 10;
+		int t = 2;
+		int right = r.x + r.width - t;
+		int bottom = r.y + r.height - t;
+		// Top-left
+		this.drawManager.fillBox(r.x, r.y, len, t, color);
+		this.drawManager.fillBox(r.x, r.y, t, len, color);
+		// Top-right
+		this.drawManager.fillBox(r.x + r.width - len, r.y, len, t, color);
+		this.drawManager.fillBox(right, r.y, t, len, color);
+		// Bottom-left
+		this.drawManager.fillBox(r.x, bottom, len, t, color);
+		this.drawManager.fillBox(r.x, r.y + r.height - len, t, len, color);
+		// Bottom-right
+		this.drawManager.fillBox(r.x + r.width - len, bottom, len, t, color);
+		this.drawManager.fillBox(right, r.y + r.height - len, t, len, color);
 	}
 
 	/**

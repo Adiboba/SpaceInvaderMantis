@@ -24,6 +24,11 @@ public class EnemyShip extends Entity {
 	private static final int C_TYPE_POINTS = 30;
 	/** Point value of a bonus enemy. */
 	private static final int BONUS_TYPE_POINTS = 100;
+	/** Weaver and Lancer are worth more: they are harder to dodge. */
+	private static final int WEAVER_POINTS = 30;
+	private static final int LANCER_POINTS = 40;
+	/** How long a Lancer glows red before firing (SCRUM-28). */
+	public static final int LANCER_CHARGE_MILLIS = 1000;
 
 	/** Cooldown between sprite changes. */
 	private Cooldown animationCooldown;
@@ -31,6 +36,8 @@ public class EnemyShip extends Entity {
 	private boolean isDestroyed;
 	/** Remaining health; ordinary and bonus ships start with one hit point. */
 	private int health = 1;
+	/** Starting health, retained for temporary card-ally blueprints. */
+	private int maxHealth = 1;
 	/** Values of the ship, in points, when destroyed. */
 	private int pointValue;
 	/** How long the explosion flickers after a hit, in milliseconds. */
@@ -41,6 +48,8 @@ public class EnemyShip extends Entity {
 	private static final int FADE_TIME = 300;
 	/** Moment the ship was destroyed. */
 	private long destroyedAt;
+	/** Running while a Lancer charges; null when it is not charging. */
+	private Cooldown chargeCooldown;
 
 	/**
 	 * Constructor, establishes the ship's properties.
@@ -73,6 +82,14 @@ public class EnemyShip extends Entity {
 		case EnemyShipC2:
 			this.pointValue = C_TYPE_POINTS;
 			break;
+		case EnemyShipD1:
+		case EnemyShipD2:
+			this.pointValue = WEAVER_POINTS;
+			break;
+		case EnemyShipE1:
+		case EnemyShipE2:
+			this.pointValue = LANCER_POINTS;
+			break;
 		default:
 			this.pointValue = 0;
 			break;
@@ -86,6 +103,7 @@ public class EnemyShip extends Entity {
 		if (health < 1)
 			throw new IllegalArgumentException("Enemy health must be positive");
 		this.health = health;
+		this.maxHealth = health;
 		if (health > 1)
 			setColor(Color.YELLOW);
 	}
@@ -106,6 +124,11 @@ public class EnemyShip extends Entity {
 	/** @return Remaining hit points. */
 	public final int getHealth() {
 		return this.health;
+	}
+
+	/** @return Starting health before this enemy took damage. */
+	public final int getMaxHealth() {
+		return this.maxHealth;
 	}
 
 	/**
@@ -142,6 +165,54 @@ public class EnemyShip extends Entity {
 		this.positionY += distanceY;
 	}
 
+	/** True for the Weaver enemy, which fires zigzag bullets. */
+	public final boolean isWeaver() {
+		return this.spriteType == SpriteType.EnemyShipD1
+				|| this.spriteType == SpriteType.EnemyShipD2;
+	}
+
+	/** True for the Lancer enemy, which charges before firing a lance. */
+	public final boolean isLancer() {
+		return this.spriteType == SpriteType.EnemyShipE1
+				|| this.spriteType == SpriteType.EnemyShipE2;
+	}
+
+	/** Starts the Lancer's warning glow; it fires when the charge ends. */
+	public final void startCharge() {
+		this.chargeCooldown = Core.getCooldown(LANCER_CHARGE_MILLIS);
+		this.chargeCooldown.reset();
+		setColor(Color.RED);
+	}
+	/**
+	 * Keeps a charging Lancer's warning from running out during a pause.
+	 *
+	 * @param pausedMilliseconds
+	 *            How long the game was paused.
+	 */
+	public final void delayCharge(final long pausedMilliseconds) {
+		if (this.chargeCooldown != null)
+			this.chargeCooldown.delayBy(pausedMilliseconds);
+	}
+
+	/** True while the Lancer is glowing and about to fire. */
+	public final boolean isCharging() {
+		return this.chargeCooldown != null;
+	}
+
+	/**
+	 * Ends the charge once its time is up.
+	 *
+	 * @return true exactly once, on the frame the Lancer should fire
+	 */
+	public final boolean finishCharge() {
+		if (this.chargeCooldown == null
+				|| !this.chargeCooldown.checkFinished())
+			return false;
+		this.chargeCooldown = null;
+		setColor(Color.WHITE);
+		return true;
+	}
+
 	/**
 	 * Updates attributes, mainly used for animation purposes.
 	 */
@@ -167,6 +238,18 @@ public class EnemyShip extends Entity {
 				break;
 			case EnemyShipC2:
 				this.spriteType = SpriteType.EnemyShipC1;
+				break;
+			case EnemyShipD1:
+				this.spriteType = SpriteType.EnemyShipD2;
+				break;
+			case EnemyShipD2:
+				this.spriteType = SpriteType.EnemyShipD1;
+				break;
+			case EnemyShipE1:
+				this.spriteType = SpriteType.EnemyShipE2;
+				break;
+			case EnemyShipE2:
+				this.spriteType = SpriteType.EnemyShipE1;
 				break;
 			default:
 				break;

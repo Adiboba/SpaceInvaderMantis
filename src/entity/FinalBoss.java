@@ -31,6 +31,23 @@ public class FinalBoss extends Entity implements Boss {
 	private int hp;
 	/** The health points of the Final Boss. */
 	private static final int FINAL_BOSS_HP = 5;
+	/** Health points of the stage 20 boss, which revives once (SCRUM-93). */
+	public static final int REVIVE_BOSS_HP = 8;
+	/** How long the screen stays dark while the boss revives. */
+	public static final int REVIVE_TIME = 2000;
+	/** Dark overlay drawn over the play area during the revive. */
+	private static final Color REVIVE_DARKNESS = new Color(0, 0, 0, 170);
+	/** Health points this boss starts an encounter with. */
+	private final int maxHp;
+	/** True until the boss has used its one revive. */
+	private boolean canRevive;
+	/** True during the dark pause between the two phases. */
+	private boolean reviving = false;
+	/** True in phase 2: faster, angrier and immune to freeze. */
+	private boolean enraged = false;
+	private final Cooldown reviveCooldown = Core.getCooldown(REVIVE_TIME);
+	/* Screen height, remembered from moveBoss for the revive overlay */
+	private int screenHeight = 0;
 
 
 	/** Point value awarded for hitting the Final Boss. */
@@ -117,7 +134,7 @@ public class FinalBoss extends Entity implements Boss {
 
     /**
 	 * Constructor for FinalBoss Ship.
-	 * 
+	 *
 	 * @param positionX
 	 *            Initial position of the ship in the X axis.
 	 * @param positionY
@@ -127,7 +144,31 @@ public class FinalBoss extends Entity implements Boss {
 	 */
     public FinalBoss(final int positionX, final int positionY,
 			final SpriteType spriteType) {
+		this(positionX, positionY, spriteType, FINAL_BOSS_HP, false);
+	}
+
+	/**
+	 * Creates a final boss with its own health that can revive once
+	 * (SCRUM-93): at 0 HP it comes back with half its health, faster and
+	 * immune to freeze.
+	 *
+	 * @param positionX
+	 *            Initial position of the ship in the X axis.
+	 * @param positionY
+	 *            Initial position of the ship in the Y axis.
+	 * @param spriteType
+	 *            Sprite type, image corresponding to the ship.
+	 * @param maxHp
+	 *            Health points the fight starts with.
+	 * @param canRevive
+	 *            Whether the boss gets a second phase.
+	 */
+	public FinalBoss(final int positionX, final int positionY,
+			final SpriteType spriteType, final int maxHp,
+			final boolean canRevive) {
 		super(positionX, positionY, 24 * 2, 16 * 2, Color.GRAY);
+		this.maxHp = maxHp;
+		this.canRevive = canRevive;
 
 		this.spriteType = spriteType;
 		this.animationCooldown = Core.getCooldown(500);
@@ -137,7 +178,7 @@ public class FinalBoss extends Entity implements Boss {
 		case FinalBoss1:
 		case FinalBoss2:
 			this.pointValue = FINAL_BOSS_POINTS;
-			this.hp = FINAL_BOSS_HP;
+			this.hp = this.maxHp;
 			break;
 		default:
 			this.pointValue = 0;
@@ -148,7 +189,7 @@ public class FinalBoss extends Entity implements Boss {
 
     /**
 	 * Getter for the score bonus if this ship is destroyed.
-	 * 
+	 *
 	 * @return Value of the ship.
 	 */
 	public final int getPointValue() {
@@ -159,6 +200,8 @@ public class FinalBoss extends Entity implements Boss {
 	 * Updates attributes, mainly used for animation purposes.
 	 */
 	public final void update() {
+		if (this.reviving && this.reviveCooldown.checkFinished())
+			finishRevive();
 		// Toggle boss sprite when animation cooldown expires to create an animation effect.
 		if (!this.isDestroyed && this.animationCooldown.checkFinished()) {
 			this.animationCooldown.reset();
@@ -182,6 +225,7 @@ public class FinalBoss extends Entity implements Boss {
 		this.rainWarningCooldown.delayBy(pausedMilliseconds);
 		this.teleportWarningCooldown.delayBy(pausedMilliseconds);
 		this.holdFireCooldown.delayBy(pausedMilliseconds);
+		this.reviveCooldown.delayBy(pausedMilliseconds);
 		if (this.shootCooldown != null)
 			this.shootCooldown.delayBy(pausedMilliseconds);
 		if (this.teleportCooldown != null)
@@ -190,7 +234,7 @@ public class FinalBoss extends Entity implements Boss {
 
 	/**
 	 * Checks if the ship has been destroyed.
-	 * 
+	 *
 	 * @return True if the ship has been destroyed.
 	 */
 	public final boolean isDestroyed() {
@@ -212,7 +256,18 @@ public class FinalBoss extends Entity implements Boss {
 	   * @return Maximum health points.
 	    */
 	public final int getMaxHp() {
-		return FINAL_BOSS_HP;
+		return this.maxHp;
+	}
+
+	/** @return True during the dark pause between the two phases. */
+	public final boolean isReviving() {
+		return this.reviving;
+	}
+
+	/** @return True in phase 2, when freeze no longer slows the boss. */
+	@Override
+	public final boolean isFreezeImmune() {
+		return this.enraged;
 	}
 
 	/**
@@ -226,32 +281,35 @@ public class FinalBoss extends Entity implements Boss {
 	}
 
 	/**
-	 *  Applies damage to the ship, reducing its health points. 
+	 *  Applies damage to the ship, reducing its health points.
 	 *  If health points reach zero, the ship is destroyed.
 	 */
 	public final void takeDamage() {
 		this.hp--;
 		if (this.hp <= 0) {
-			this.destroy();
+			if (this.canRevive)
+				startRevive();
+			else
+				this.destroy();
 		}
 	}
 
 	/**
 	 * Manages the collision between a bullet and the boss ship.
-	 * 
+	 *
 	 * @param bullet
 	 *            The bullet that collided with the boss ship.
 	 * @return The score earned from the collision.
 	 */
 	public final int manageCollisionsBoss(final Bullet bullet) {
-        if (this.isDestroyed()) {
+        if (this.isDestroyed() || this.reviving) {
             return 0;
         }
 
         int scoreEarned = 0;
         if (this.spriteType == SpriteType.FinalBoss1 || this.spriteType == SpriteType.FinalBoss2) {
             scoreEarned = FINAL_BOSS_POINTS_HIT;
-        } 
+        }
 
 	    this.takeDamage();
 
@@ -265,7 +323,7 @@ public class FinalBoss extends Entity implements Boss {
 
 	/**
 	 * Moves the ship the specified distance.
-	 * 
+	 *
 	 * @param distanceX
 	 *            Distance to move in the X axis.
 	 * @param distanceY
@@ -279,17 +337,18 @@ public class FinalBoss extends Entity implements Boss {
 	/**
  	* Moves the boss back and forth within the screen boundaries (top, bottom, left, right)
  	* by applying the baseSpeed from Core, making it smoothly bounce off the edges.
- 	* 
+ 	*
  	* @param screenWidth  The width of the screen (this.width in GameScreen)
  	* @param screenHeight The height of the screen (this.height in GameScreen)
  	* @param gameSettings The core settings for difficulty and speed
  	*/
-    public final void moveBoss(final int screenWidth, final int screenHeight, 
+    public final void moveBoss(final int screenWidth, final int screenHeight,
             final GameSettings gameSettings) {
-        if (this.isDestroyed()) {
+        if (this.isDestroyed() || this.reviving) {
             return;
         }
 		this.screenWidth = screenWidth;
+		this.screenHeight = screenHeight;
 
 		// Teleport: flicker in place while the destination is shown, then jump.
 		if (this.teleporting) {
@@ -309,7 +368,7 @@ public class FinalBoss extends Entity implements Boss {
 			this.speedX = gameSettings.getBaseSpeed();
 			this.speedY = gameSettings.getBaseSpeed();
 		}
-       
+
         this.move(this.speedX, this.speedY);
 
         if (this.positionX <= 0) {
@@ -334,9 +393,9 @@ public class FinalBoss extends Entity implements Boss {
 
 
     /**
-     * Manages the shooting of bullets by the boss ship, ensuring 
+     * Manages the shooting of bullets by the boss ship, ensuring
 	 * that it adheres to a cooldown period between shots.
-     * 
+     *
      * @param bullets general bullet set to add the new bullet to
      * @param gameSettings Core settings for difficulty and shooting frequency
      * @return bullet firing success status (true: fired, false: on cooldown or destroyed)
@@ -347,7 +406,7 @@ public class FinalBoss extends Entity implements Boss {
             this.shootCooldown = Core.getCooldown(gameSettings.getShootingFrecuency());
             this.shootCooldown.reset();
         }
-		if (this.isDestroyed()) {
+		if (this.isDestroyed() || this.reviving) {
 			return false;
 		}
 		// Pending rain falls on its own timer, even while the boss holds fire.
@@ -542,7 +601,7 @@ public class FinalBoss extends Entity implements Boss {
 	 */
 	@Override
 	public final boolean isVisible() {
-		return !this.teleporting
+		return !(this.teleporting || this.reviving)
 				|| (System.currentTimeMillis() / FLICKER_INTERVAL) % 2 == 0;
 	}
 
@@ -553,6 +612,11 @@ public class FinalBoss extends Entity implements Boss {
 	 */
 	@Override
 	public final void drawWarnings(final DrawManager drawManager) {
+		if (this.reviving) {
+			drawManager.fillBox(0, 0, this.screenWidth, this.screenHeight,
+					REVIVE_DARKNESS);
+			return;
+		}
 		if (this.isDestroyed()
 				|| (System.currentTimeMillis() / WARNING_BLINK_INTERVAL) % 2 != 0) {
 			return;
@@ -565,6 +629,32 @@ public class FinalBoss extends Entity implements Boss {
 			drawManager.drawBox(x - RAIN_MARKER_SIZE / 2, RAIN_START_Y,
 					RAIN_MARKER_SIZE, RAIN_MARKER_SIZE, WARNING_COLOR);
 		}
+	}
+
+	/**
+	 * Starts the dark pause before phase 2: the boss cannot be hit, does
+	 * not move or shoot, and drops any pending teleport or rain.
+	 */
+	private void startRevive() {
+		this.canRevive = false;
+		this.reviving = true;
+		this.teleporting = false;
+		this.rainTargets.clear();
+		this.reviveCooldown.reset();
+		setColor(Color.RED);
+	}
+
+	/**
+	 * Starts phase 2: half health back, double speed and the fastest
+	 * shooting rate.
+	 */
+	private void finishRevive() {
+		this.reviving = false;
+		this.enraged = true;
+		this.hp = this.maxHp / 2;
+		this.speedX *= 2;
+		this.speedY *= 2;
+		this.currentShootingFrequency = MIN_SHOOTING_RATE;
 	}
 
 	/**

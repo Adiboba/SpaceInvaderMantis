@@ -9,10 +9,17 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import entity.Ship;
+import cardsystem.CardAPI;
+import cardsystem.CardSystem;
+import item.ItemSystem;
 import screen.AchievementsScreen;
 import screen.CashOutScreen;
+import screen.CardSystemScreen;
+import screen.GachaScreen;
 import screen.GameScreen;
+import screen.GearScreen;
 import screen.HighScoreScreen;
+import screen.MenuItem;
 import screen.ScoreScreen;
 import screen.Screen;
 import screen.SettingsScreen;
@@ -20,6 +27,7 @@ import screen.ShopScreen;
 import screen.ShipSelectScreen;
 import screen.TitleScreen;
 import screen.TutorialScreen;
+import screen.CardRewardScreen;
 
 /**
  * Implements core game logic.
@@ -28,11 +36,13 @@ import screen.TutorialScreen;
  * 
  */
 public final class Core {
-
+//size to be confirm
 	/** Width of current screen. */
-	private static final int WIDTH = 448;
+	private static final int WIDTH = 540;
 	/** Height of current screen. */
-	private static final int HEIGHT = 520;
+	private static final int HEIGHT = 720;
+
+
 	/** Max fps of current screen. */
 	private static final int FPS = 60;
 
@@ -40,41 +50,9 @@ public final class Core {
 	private static final int MAX_LIVES = 3;
 	/** Levels between extra life. */
 	private static final int EXTRA_LIFE_FRECUENCY = 3;
-	/** Total number of levels. */
-	private static final int NUM_LEVELS = 10;
-	
-	/** Difficulty settings for level 1. */
-	private static final GameSettings SETTINGS_LEVEL_1 =
-			new GameSettings(5, 2, 60, 2000);
-	/** Difficulty settings for level 2. */
-	private static final GameSettings SETTINGS_LEVEL_2 =
-			new GameSettings(5, 3, 50, 2500);
-	/** Difficulty settings for level 3. */
-	private static final GameSettings SETTINGS_LEVEL_3 =
-			new GameSettings(5, 4, 40, 2000, true);
-	/** Difficulty settings for level 4. */
-	private static final GameSettings SETTINGS_LEVEL_4 =
-			new GameSettings(6, 4, 30, 1500);
-	/** Difficulty settings for level 5. */
-	private static final GameSettings SETTINGS_LEVEL_5 =
-			new GameSettings(5, 4, 5, 1000);
-	/** Difficulty settings for level 6. */
-	private static final GameSettings SETTINGS_LEVEL_6 =
-			new GameSettings(6, 3, 10, 1000, Math.round(6 * 3 * 0.20f));
-	/** Difficulty settings for level 7. */
-	private static final GameSettings SETTINGS_LEVEL_7 =
-			new GameSettings(6, 4, 5, 500);
-	/** Difficulty settings for level 8. */
-	private static final GameSettings SETTINGS_LEVEL_8 =
-			new GameSettings(7, 4, 3, 500);
-	/** Difficulty settings for level 9. */
-	private static final GameSettings SETTINGS_LEVEL_9 =
-			new GameSettings(7, 5, 1, 300, true, Math.round(7 * 5 * 0.20f));
-	/** Difficulty settings for level 10. */
-	private static final GameSettings SETTINGS_LEVEL_10 =
-			new GameSettings(5, 4, 8, 500);
+	/** Total number of levels, from the level table (SCRUM-92). */
+	private static final int NUM_LEVELS = LevelTable.size();
 
-	
 	/** Frame to draw the screen on. */
 	private static Frame frame;
 	/** Screen currently shown. */
@@ -90,6 +68,8 @@ public final class Core {
 	private static ConsoleHandler consoleHandler;
 	/** Persistent achievement progress manager. */
 	private static AchievementManager achievementManager;
+	/** Run-scoped card progression; intentionally retained while a SavedRun can be continued. */
+	private static final CardSystem cardSystem = new CardSystem();
 
 
 	/**
@@ -122,17 +102,9 @@ public final class Core {
 		int width = frame.getWidth();
 		int height = frame.getHeight();
 
-		gameSettings = new ArrayList<GameSettings>();
-		gameSettings.add(SETTINGS_LEVEL_1);
-		gameSettings.add(SETTINGS_LEVEL_2);
-		gameSettings.add(SETTINGS_LEVEL_3);
-		gameSettings.add(SETTINGS_LEVEL_4);
-		gameSettings.add(SETTINGS_LEVEL_5);
-		gameSettings.add(SETTINGS_LEVEL_6);
-		gameSettings.add(SETTINGS_LEVEL_7);
-		gameSettings.add(SETTINGS_LEVEL_8);
-		gameSettings.add(SETTINGS_LEVEL_9);
-		gameSettings.add(SETTINGS_LEVEL_10);
+		gameSettings = new ArrayList<GameSettings>(LevelTable.all());
+		cardSystem.initialize();
+
 		
 		GameState gameState;
 		int startLevel = Integer.getInteger("game.startLevel", 1);
@@ -153,30 +125,89 @@ public final class Core {
 				LOGGER.info("Closing title screen.");
 				break;
 			case 2:
-				// Practice first; ESC returns to the menu without starting a run.
-				if (startLevel == 1) {
-					currentScreen = new TutorialScreen(width, height, FPS);
-					returnCode = frame.setScreen(currentScreen);
-					if (returnCode != 2) {
+			case 8:
+				// 2 starts a new run; 8 continues the run left with
+				// "Quit to menu" (SCRUM-18).
+				boolean continuing = returnCode == 8;
+				if (continuing) {
+					GameState saved = SavedRun.take();
+					if (saved == null) {
+						returnCode = 1;
 						break;
 					}
+					gameState = saved;
+					// The quit level restarts with the run's items and cards.
+					ItemSystem.keepCurrentRun();
+					if (!cardSystem.isRunning())
+						startCardRun();
+				} else {
+					// A new run replaces the saved one; the title screen
+					// asked first.
+					SavedRun.clear();
+					if (cardSystem.isRunning())
+						cardSystem.endRun();
+					// Practice first; ESC returns to the menu without
+					// starting a run.
+					if (startLevel == 1) {
+						currentScreen = new TutorialScreen(width, height, FPS);
+						returnCode = frame.setScreen(currentScreen);
+						if (returnCode != 2) {
+							break;
+						}
+					}
+					startCardRun();
 				}
 				// Game & score.
+				boolean restartingQuitLevel = continuing;
 				do {
-					// One extra live every few levels.
-					boolean bonusLife = gameState.getLevel()
+					// One extra live every few levels, but not again when
+					// Continue restarts the level it was already given on,
+					// or quitting and continuing would farm lives.
+					boolean bonusLife = !restartingQuitLevel
+							&& gameState.getLevel()
 							% EXTRA_LIFE_FRECUENCY == 0
 							&& gameState.getLivesRemaining() < MAX_LIVES;
+					restartingQuitLevel = false;
 					
 					currentScreen = new GameScreen(gameState,
 							gameSettings.get(gameState.getLevel() - 1),
 							bonusLife, width, height, FPS);
 					LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
 							+ " game screen at " + FPS + " fps.");
-					frame.setScreen(currentScreen);
+                    int gameCode = frame.setScreen(currentScreen);
 					LOGGER.info("Closing game screen.");
+                    if (gameCode == 1) {
+                        // Quit to menu: keep the run for Continue (SCRUM-18),
+                        // unless there were no lives left to continue with.
+                        GameState quitState = ((GameScreen) currentScreen)
+                                .getContinueState();
+                        if (quitState.getLivesRemaining() > 0) {
+                            SavedRun.save(quitState);
+                            TitleScreen.selectNextTime(MenuItem.CONTINUE);
+                        } else if (cardSystem.isRunning()) {
+                            cardSystem.endRun();
+                        }
+                        returnCode = 1;
+                        break;
+                    }
+					GameState levelResult = ((GameScreen) currentScreen).getGameState();
+					boolean levelCleared = levelResult.getLevelsCompletedRun()
+							> gameState.getLevelsCompletedRun();
+					int completedLevel = levelResult.getLevel();
+					gameState = levelResult;
 
-					gameState = ((GameScreen) currentScreen).getGameState();
+					// Award cards only after a successful clear and only when another
+					// stage remains in which the selected card can be used.
+					if (levelCleared && completedLevel < NUM_LEVELS && cardSystem.isRunning()) {
+						CardAPI.RewardOffer offer =
+								cardSystem.onLevelCompleted(completedLevel);
+						if (offer != null) {
+							currentScreen = new CardRewardScreen(width, height, FPS, cardSystem.api(), offer);
+							LOGGER.info("Starting card reward after level " + completedLevel + ".");
+							frame.setScreen(currentScreen);
+							LOGGER.info("Closing card reward screen.");
+						}
+					}
 
 					gameState = new GameState(gameState.getLevel() + 1,
 							gameState.getScore(),
@@ -191,6 +222,10 @@ public final class Core {
 
 				} while (gameState.getLivesRemaining() > 0
 						&& gameState.getLevel() <= NUM_LEVELS);
+                if (returnCode == 1)
+                    break;
+				if (cardSystem.isRunning())
+					cardSystem.endRun();
 
 				gameState = settlePendingDiamonds(gameState);
 
@@ -245,6 +280,22 @@ public final class Core {
 				returnCode = frame.setScreen(currentScreen);
 				LOGGER.info("Closing ship select screen.");
 				break;
+			case 9:
+				// Gacha (SCRUM-86).
+				currentScreen = new GachaScreen(width, height, FPS);
+				LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+						+ " gacha screen at " + FPS + " fps.");
+				returnCode = frame.setScreen(currentScreen);
+				LOGGER.info("Closing gacha screen.");
+				break;
+			case 10:
+				// Gear page, opened from Customize (SCRUM-83).
+				currentScreen = new GearScreen(width, height, FPS);
+				LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+						+ " gear screen at " + FPS + " fps.");
+				returnCode = frame.setScreen(currentScreen);
+				LOGGER.info("Closing gear screen.");
+				break;
 			default:
 				// No screen for this code yet - back to the menu instead of
 				// spinning in this loop forever.
@@ -283,13 +334,19 @@ public final class Core {
 		if (!canContinue || gameState.getPendingDiamonds() <= 0)
 			return gameState;
 
-		CashOutScreen cashOutScreen = new CashOutScreen(width, height, FPS,
-				gameState);
-		currentScreen = cashOutScreen;
-		LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
-				+ " cash-out screen at " + FPS + " fps.");
-		frame.setScreen(currentScreen);
-		LOGGER.info("Closing cash-out screen.");
+		CashOutScreen cashOutScreen;
+		do {
+			cashOutScreen = new CashOutScreen(width, height, FPS, gameState);
+			currentScreen = cashOutScreen;
+			LOGGER.info("Starting " + WIDTH + "x" + HEIGHT
+					+ " cash-out screen at " + FPS + " fps.");
+			frame.setScreen(currentScreen);
+			LOGGER.info("Closing cash-out screen.");
+			if (cashOutScreen.didOpenCards()) {
+				currentScreen = new CardSystemScreen(width, height, FPS, cardSystem.api());
+				frame.setScreen(currentScreen);
+			}
+		} while (cashOutScreen.didOpenCards());
 
 		if (!cashOutScreen.didCashOut())
 			return gameState;
@@ -323,6 +380,35 @@ public final class Core {
 				gameState.getLivesRemaining(), gameState.getBulletsShot(),
 				gameState.getShipsDestroyed(), 0,
 				gameState.getLevelsCompletedRun(), gameState.getCoinsCollected());
+	}
+
+	/** Starts a fresh run-scoped Card System using the currently selected ship. */
+	private static void startCardRun() {
+		if (!cardSystem.isInitialized())
+			cardSystem.initialize();
+		if (cardSystem.isRunning())
+			cardSystem.endRun();
+		Ship.ShipType type = getSelectedShipType();
+		String name = type.name().toLowerCase().replace('_', ' ');
+		name = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+		CardAPI.ShipProfile profile = CardIntegrationProfile.create(type, getShipId(type), name);
+		cardSystem.startRun(profile);
+	}
+
+	/** Exposes the application-owned Card System to between-level screens. */
+	public static CardSystem getCardSystem() {
+		return cardSystem;
+	}
+
+	/**
+	 * Keeps ship-profile construction at the host boundary without making the
+	 * standalone Card System import entity.Ship.
+	 */
+	private static final class CardIntegrationProfile {
+		private static CardAPI.ShipProfile create(Ship.ShipType type, String id, String name) {
+			return cardsystem.CardIntegration.createShipProfile(id, name, type.getSpeed(),
+					1000.0 / type.getShootingInterval(), type.getBulletsPerShot());
+		}
 	}
 
 	/**
