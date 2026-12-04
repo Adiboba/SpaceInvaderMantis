@@ -39,6 +39,7 @@ import engine.GlitchEffect;
 import engine.PurchaseManager;
 import engine.MeteorManager;
 import engine.BlockField;
+import engine.StageBackground;
 import engine.PlayerZone;
 import engine.DashBonus;
 import engine.SlashChant;
@@ -303,6 +304,8 @@ public class GameScreen extends Screen {
 	private MeteorManager meteors;
 	/** Debris Field blocks between the player and the enemies (SCRUM-91). */
 	private BlockField debris;
+	/** Sky and stars behind the level, one look per sector (SCRUM-119). */
+	private StageBackground background;
 	/** Up/down area for the ship on levels 11-20, else null (SCRUM-92). */
 	private PlayerZone playerZone;
 	/** Set A bonus (SCRUM-84): dash on double-tap, else null. */
@@ -495,6 +498,7 @@ public class GameScreen extends Screen {
 		this.screenShake = new ScreenShake();
 		this.meteors = new MeteorManager(this.level, this.width, this.height,SEPARATION_LINE_HEIGHT);
 		this.debris = new BlockField(this.level, this.width, this.height);
+		this.background = new StageBackground(this.level, this.width, this.height);
 		this.playerZone = this.gameSettings.isVerticalMovement()
 				? new PlayerZone(this.ship.getPositionY()) : null;
 		// Set bonuses (SCRUM-84): a ship with a whole set equipped gets its bonus.
@@ -812,6 +816,7 @@ public class GameScreen extends Screen {
 		this.pendingDiamonds += this.meteors.update(this.ship, this.lives > 0); // VFX TEAM (Effection): updates the meteor and its diamonds, returns the diamonds to be added to pending
 		handleItemEvents();
 		updateAchievementPopup();
+		this.background.update(); // Stage background stars (SCRUM-119)
 		draw();
 
 		// Game over sequence, only when the player runs out of lives. AUTHORED BY: VFX TEAM (Effection)
@@ -1452,6 +1457,7 @@ public class GameScreen extends Screen {
 
 	private void draw() {
 		drawManager.initDrawing(this);
+		drawManager.drawStageBackground(this.background, this.midBoss); // SCRUM-119
 
 		if (!this.paused) {
 			// Screen shake: move game world only. AUTHORED BY: VFX TEAM (Effection)
