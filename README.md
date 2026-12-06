@@ -1,5 +1,60 @@
+# Mantis Space Invaders
 
-# Space Invaders
+> Team **Mantis** · CSE2024 Software Development Practices · 2026-2 · Section 23621
+> Second half of the course (Nov–Dec 2026), run as Scrum sprints in Jira.
+
+This is team Mantis's repository for the second half of the course. It starts from
+the class repository ([oh-gnues/Invaders-SDP-23621](https://github.com/oh-gnues/Invaders-SDP-23621))
+as it was at the end of the first half, and adds our own features on top.
+
+## Team
+
+| Member | GitHub | Role |
+|---|---|---|
+| Adib | [@Adiboba](https://github.com/Adiboba) | Scrum Master |
+| Hessa | [@srhessaroslan-ux](https://github.com/srhessaroslan-ux) | Repository owner |
+| Irfan | [@Irfnaimann02](https://github.com/Irfnaimann02) | Jira admin |
+| Aizat | [@AizatIqbal](https://github.com/AizatIqbal) | Developer |
+| Syafiq | [@syafiqnorfandhi](https://github.com/syafiqnorfandhi) | Developer |
+| Marko | [@markovorkapic](https://github.com/markovorkapic) | Developer |
+| Parth | [@himmm69](https://github.com/himmm69) | Developer |
+| Dina | [@dinaadaniii](https://github.com/dinaadaniii) | Developer |
+| Farhana | [@hana-hanif](https://github.com/hana-hanif) | Developer |
+
+## What we added
+
+- **Gacha and gears:** two banners with pity, 48 gears for the Wing, Engine and Thrusters slots, set bonuses, selling and auto-sell, gear stats by gear name.
+- **Card system:** cards with effects, loadouts and rewards (`src/cardsystem/`).
+- **Bosses and levels:** a longer campaign with boss intro cards and bosses at levels 5, 10, 15, 20 and 25.
+- **Visuals:** stage backgrounds, block plates, clover achievements for the gear sets.
+- **Sound:** boss themes, boss hit and death sounds, gacha pull and reveal sounds.
+- **Optimization:** key bindings and a controls page, continue a quit run, pause on focus loss, faster menu scrolling.
+
+## How we work
+
+- **Jira:** [mantis-spaceinvaders.atlassian.net](https://mantis-spaceinvaders.atlassian.net), project `SCRUM`. Epics → stories and tasks → subtasks, one sprint a week. GitHub is connected, so a branch, commit or PR shows on its ticket when the `SCRUM-<n>` key is in it.
+- **Git:** one branch per ticket (`mantis/SCRUM-<n>-short-name`), PR title `type(epic): SCRUM-<n> subject`, 1 approval and a passing `test` check before merging into `main`. Full rules in [CONTRIBUTING.md](CONTRIBUTING.md).
+- **CI:** every PR runs build, tests (`bash scripts/test.sh`) and a smoke run.
+- **Process record:** sprints, risks, workload and retros are in [docs/process.md](docs/process.md).
+
+## Run it
+
+```bash
+javac -d bin $(find src -name "*.java") && java -cp bin:res engine.Core          # macOS / Linux
+```
+```powershell
+javac -d bin (Get-ChildItem -Recurse src -Filter *.java).FullName; java -cp "bin;res" engine.Core   # Windows
+```
+
+## Files from the class repository
+
+The class README is kept below for history. The `teams/` folder, `A1-Git-Workflow.md` and
+`workflow-git-ECE.md` are other teams' documents from the class repository; they are not ours.
+
+---
+
+
+## Class repository README
 
 > Course: Software Development Practices (CSE2024) · 2026-2 · Section 23621
 

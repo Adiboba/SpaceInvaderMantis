@@ -6,7 +6,7 @@
   - `mantis/SCRUM-8-quit-to-menu`, `mantis/SCRUM-15-vt323-font`
 
 ## Commits
-- Format: `<type>: <subject>` — see `.gitmessage.txt`. Enable it: `git config commit.template .gitmessage.txt`
+- Format: `<type>(<epic>): SCRUM-<n> <subject>`, same as the PR title — see `.gitmessage.txt`. Enable it: `git config commit.template .gitmessage.txt`
 - Types: `feat` `fix` `refactor` `docs` `test` `ci` `chore` `style`
 - Subject ≤ 50 chars, imperative ("add", not "added"), English.
 - Small commits. If you need "and" in the subject, split it.
@@ -18,12 +18,12 @@
 - Base branch: `main` of this repository.
 - Rebase/merge latest `main` before requesting review. PRs with conflicts are not reviewed.
 - Request **1–2 reviewers**, not everyone.
-- Merge method: **Squash and merge**. Delete the branch.
+- Merge method: **Create a merge commit** (the default button). Delete the branch.
 - When you open the PR, move the Jira card to **In Review** and paste the PR link on the card.
 - If it depends on another story or PR, write `Depends on: SCRUM-<n>` or `Depends on: #N` in the Jira section of the template.
 
 ### PR title
-The title becomes the squash commit on `main`, so it must say which epic and which Jira item it is.
+The title becomes the merge commit's description on `main` and links the PR to Jira, so it must say which epic and which Jira item it is.
 
 ```
 <type>(<epic>): SCRUM-<n> <subject>
