@@ -1,11 +1,11 @@
-# <type>: <subject>            (50 chars max, imperative, no period)
+# <type>(<epic>): SCRUM-<n> <subject>   (50 chars max, imperative, no period)
 #
 # <body>                       (why, not what — wrap at 72)
 #
-# <footer>                     Closes #<issue>  |  Refs #<issue>
+# <footer>                     Refs SCRUM-<n>
 #
 # ---------------------------------------------------------------
-# type
+# type   (epic: optimization visuals sound display gacha gameplay cardsystem)
 #   feat      new feature or behaviour change
 #   fix       bug fix
 #   refactor  code change that neither fixes a bug nor adds a feature
@@ -16,11 +16,11 @@
 #   style     formatting only (no logic change)
 #
 # example
-#   feat: add settings screen reachable from main menu
+#   feat(optimization): SCRUM-19 add controls page
 #
-#   Adds SettingsScreen with volume placeholders. Sound team will
-#   wire the real toggles once their API lands.
+#   Lists every key binding so players can see the controls
+#   without starting a game.
 #
-#   Closes #7
+#   Refs SCRUM-19
 # ---------------------------------------------------------------
 # Enable once per clone:  git config commit.template .gitmessage.txt
