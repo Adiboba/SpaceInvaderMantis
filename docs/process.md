@@ -12,7 +12,7 @@ changes them at the Dec 4 sprint review.
 |---|---|---|
 | Process | Scrum with 1-week sprints. Planning at the start of each sprint, review and retrospective at the end. | This file (SCRUM-125) |
 | Planning and tracking | Jira space SCRUM, board 1. Epics → stories, tasks and bugs → subtasks. Statuses: To Do → In Progress → In Review → QA Testing → Done. | [Jira](https://mantis-spaceinvaders.atlassian.net) |
-| Schedule tracking | Each late ticket gets the label `delayed` and a comment saying why. Early ones get `slack`, and work someone helped with gets `assisted`. Baselines and dependencies are kept in WBS Gantt-Chart (SCRUM-114). | SCRUM-114 team guide |
+| Schedule tracking | Each late ticket gets the label `delayed` and a comment saying why. Early ones get `slack`, and work someone helped with gets `assisted`. **Handover rule:** each ticket has the owner's due date; harder tickets also get a second, later due date. If the owner hasn't finished by then, the ticket can be handed to a member who has slack time, and it gets the `assisted` label and a comment saying who took over. This is part of why the workload table is uneven: members who finished early picked up more. Baselines and dependencies are kept in WBS Gantt-Chart (SCRUM-114). | SCRUM-114 team guide |
 | Risks | Risk register: epic SCRUM-106, risks SCRUM-107 to 113. Each risk has an owner, likelihood, impact, warning sign, response and contingency. | Jira |
 | Git | One branch per ticket (`mantis/SCRUM-<n>-name`), a PR for every change, no direct pushes to `main`. | [CONTRIBUTING.md](../CONTRIBUTING.md) |
 | Review | PR template, P1–P5 comment tags, owners review changes to shared files. | `.github/pull_request_template.md` |
@@ -27,7 +27,7 @@ Points count only estimated work, so they undercount every sprint (see section 5
 |---|---|---|---|
 | 1 | Nov 13–20, closed Nov 27 | Optimization and Visuals plus some fix and sound complete | 17 of 36 (47%) |
 | 2 | Nov 20–27 | Fix bugs, Sound and Gameplay | 13 of 40 (33%) |
-| 3 | Nov 27 – Dec 4 | **none set** | 48 of 60 (80%) by Dec 3 |
+| 3 | Nov 27 – Dec 4, closed Dec 6 | None set during the sprint. Recorded at close (Dec 6): *make the game demo-ready: finish the gacha and gear system, redesign the bosses, and get every test running in CI* | 48 of 60 (80%) by Dec 3 |
 
 **Sprint 1.**
 - The font → window size → shop chain (SCRUM-15 → 16 → 17) ran 6–8 days late: each one blocked the next, and all three were owned by one person.
@@ -41,9 +41,10 @@ Points count only estimated work, so they undercount every sprint (see section 5
 **Sprint 3.**
 - The gacha epic (SCRUM-79), the card system (SCRUM-96), the 20-level campaign and new bosses were delivered.
 - 40 of the 63 commits on `main` in the second half landed on Sunday and Monday, Nov 29–30 (28 on the Sunday alone). It was a two-day burst, not steady daily work.
-- No sprint goal was set.
+- No sprint goal was set while the sprint ran; the goal in the table was written at close to describe what the team focused on.
+- The sprint was closed on Dec 6, two days after its end date.
 
-**Deleted tickets.** SCRUM-16 (window size, 8 points, Done), its subtasks SCRUM-30 to 36 and SCRUM-77 were deleted from Jira on Dec 3. The table above still counts SCRUM-16, from the Dec 3 afternoon snapshot. Jira can't restore deleted tickets, so from now on we close unwanted tickets instead of deleting them.
+**Deleted tickets.** SCRUM-16 (window size, 8 points, Done), its subtasks SCRUM-30 to 36 and SCRUM-77 were deleted from Jira on Dec 3. The table above still counts SCRUM-16, from the Dec 3 afternoon snapshot. Jira can't restore deleted tickets, so from now on we close unwanted tickets instead of deleting them. SCRUM-127 (AGENTS.md, a short copy of CONTRIBUTING for AI coding tools) was also deleted on Dec 6 after the team dropped the idea; it should have been closed with a comment instead (see section 7).
 
 ### Retrospectives (Draft)
 
@@ -110,3 +111,25 @@ A ticket's assignee is also not always the person who wrote its code. Use the ta
 6. **Steady small PRs instead of a two-day burst.**
 7. **Connect GitHub to Jira on day one,** so tickets show their commits and PRs.
 8. **Close tickets instead of deleting them,** so the history stays.
+
+## 7. Working agreement (from Dec 6)
+
+Written down on Dec 6, after comparing our process with what we actually did. These rules apply from now on; they are not backdated.
+
+- **Definition of Done.** The PR's `build`, `test` and `smoke` checks are green, the owner added or updated a test in `tests/` for changed behaviour (and listed it in `scripts/test.sh`), one teammate who isn't the author approved it, and it is merged into `main`. Only then does the Jira ticket move to Done.
+- **Reviewers.** The author requests 1–2 reviewers who know the area (CODEOWNERS requests them automatically). Reviews use the Review button (Approve / Request changes), not plain comments.
+- **QA is shared.** The reviewer runs the branch and plays the changed part. QA is not only the Scrum Master's job.
+- **Close, don't delete.** A dropped or duplicate ticket is moved to Done with a comment saying why ("dropped by team decision", "duplicate of SCRUM-<n>"), so the history stays.
+- **Sprints keep their dates.** A sprint is closed on its end date. Unfinished tickets go back to the backlog and are re-planned, not carried over automatically.
+- **Every sprint has a goal,** set at planning.
+
+## 8. Sprint meetings
+
+How we met during the sprints (as planned in our presentation): a start-of-sprint meeting on **Friday** to plan the sprint and pick features, a **Tuesday** mid-sprint update from each subteam, and async updates in the group chat (what I did, what's next, what blocks me).
+
+Meetings with a written record:
+
+| Date | Meeting | Who | Decisions |
+|---|---|---|---|
+| Dec 6 | Sprint 3 close | Adib | Sprint 3 closed; SCRUM-64, 65 and 66 dropped from scope; code freeze for the Dec 8 demo |
+
